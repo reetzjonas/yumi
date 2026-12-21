@@ -23,3 +23,4 @@ Alpha: every decision may be revisited. Superseded ADRs stay, marked `Superseded
 | [0017](0017-estimated-nutrition.md)     | Estimated nutrition and weights instead of gaps        | Accepted           |
 | [0018](0018-bls-nutrition.md)           | German nutrient database (BLS 4.0) as primary source   | Accepted           |
 | [0019](0019-recipe-categories.md)       | Recipe categories as a household reference table       | Accepted           |
+| [0020](0020-fitted-recipe-images.md)    | Recipe images extended to the view ratios, not cropped | Accepted           |

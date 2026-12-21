@@ -566,4 +566,67 @@ describe("recipes", () => {
       (await c.request(`/api/recipes/${recipe.id}/image/thumb`)).status,
     ).toBe(404);
   });
+
+  test("a fitted image extends the photo to the view ratios and can be restored", async () => {
+    const c = await householdMember("fitter");
+    const other = await householdMember("fit-other");
+    const recipe = await createRecipe(c, { title: "Breites Foto" });
+    const wide = await new Bun.Image(
+      Uint8Array.from(
+        atob(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC",
+        ),
+        (ch) => ch.charCodeAt(0),
+      ),
+    )
+      .resize(2000, 500)
+      .png()
+      .bytes();
+    const form = new FormData();
+    form.append("image", new File([wide], "wide.png"));
+    await c.request(`/api/recipes/${recipe.id}/image`, {
+      method: "PUT",
+      body: form,
+    });
+    const sizeOf = async (variant: string) =>
+      new Bun.Image(
+        new Uint8Array(
+          await (
+            await c.request(`/api/recipes/${recipe.id}/image/${variant}`)
+          ).arrayBuffer(),
+        ),
+      ).metadata();
+    const detail = async () =>
+      (await (await c.request(`/api/recipes/${recipe.id}`)).json()) as {
+        imageKey: string;
+        imageFitted: boolean;
+      };
+    const before = await detail();
+    expect(before.imageFitted).toBe(false);
+    expect(await sizeOf("full")).toMatchObject({ width: 1200, height: 300 });
+
+    const fitUrl = `/api/recipes/${recipe.id}/image/fit`;
+    const preview = await c.request(fitUrl);
+    expect(
+      await new Bun.Image(
+        new Uint8Array(await preview.arrayBuffer()),
+      ).metadata(),
+    ).toMatchObject({ width: 1200, height: 750 });
+    expect((await detail()).imageFitted).toBe(false);
+    expect((await other.request(fitUrl)).status).toBe(404);
+    expect((await other.request(fitUrl, { method: "POST" })).status).toBe(404);
+    expect((await c.request(fitUrl, { method: "DELETE" })).status).toBe(409);
+
+    expect((await c.request(fitUrl, { method: "POST" })).status).toBe(200);
+    const fitted = await detail();
+    expect(fitted.imageFitted).toBe(true);
+    expect(fitted.imageKey).not.toBe(before.imageKey);
+    expect(await sizeOf("full")).toMatchObject({ width: 1200, height: 750 });
+    expect(await sizeOf("thumb")).toMatchObject({ width: 400, height: 344 });
+
+    expect((await c.request(fitUrl, { method: "DELETE" })).status).toBe(200);
+    expect((await detail()).imageFitted).toBe(false);
+    expect(await sizeOf("full")).toMatchObject({ width: 1200, height: 300 });
+    expect(await sizeOf("thumb")).toMatchObject({ width: 400, height: 100 });
+  });
 });

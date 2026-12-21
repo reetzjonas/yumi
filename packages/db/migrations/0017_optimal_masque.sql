@@ -1,0 +1,1 @@
+ALTER TABLE "recipe_image" ADD COLUMN "original" "bytea";

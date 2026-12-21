@@ -1233,6 +1233,15 @@ select:focus-visible {
 .recipe-image-preview.is-empty {
   background: var(--world-tint);
 }
+.recipe-image-fit {
+  display: grid;
+  gap: 12px;
+}
+.recipe-image-fit img {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-card);
+}
 .recipe-image-actions {
   display: flex;
   flex-wrap: wrap;

@@ -262,6 +262,22 @@ export async function uploadRecipeImage(id: string, file: File) {
   return (await res.json()) as { imageKey: string };
 }
 
+export function recipeImageFitPreviewUrl(id: string) {
+  return `/api/recipes/${id}/image/fit`;
+}
+
+export async function fitRecipeImage(id: string) {
+  await ensureOk(
+    await fetch(`/api/recipes/${id}/image/fit`, { method: "POST" }),
+  );
+}
+
+export async function restoreRecipeImage(id: string) {
+  await ensureOk(
+    await fetch(`/api/recipes/${id}/image/fit`, { method: "DELETE" }),
+  );
+}
+
 export async function deleteRecipeImage(id: string) {
   await ensureOk(await fetch(`/api/recipes/${id}/image`, { method: "DELETE" }));
 }

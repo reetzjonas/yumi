@@ -64,7 +64,11 @@ export const recipe = pgTable(
   ],
 );
 
-/** Resized WebP variants of a recipe's photo, stored in PostgreSQL (ADR 0011). */
+/**
+ * Resized WebP variants of a recipe's photo, stored in PostgreSQL (ADR 0011).
+ * `original` holds the unfitted `full` variant while the variants are extended
+ * to the views' aspect ratios (ADR 0020); null means they show the photo as uploaded.
+ */
 export const recipeImage = pgTable("recipe_image", {
   id: id(),
   recipeId: uuid()
@@ -73,6 +77,7 @@ export const recipeImage = pgTable("recipe_image", {
     .references(() => recipe.id, { onDelete: "cascade" }),
   thumb: bytea().notNull(),
   full: bytea().notNull(),
+  original: bytea(),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
