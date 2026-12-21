@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
+import { planSection } from "@yumi/shared";
 import {
   ArrowDown,
   ArrowUp,
+  CalendarCheck,
   Check,
   Clock,
   Ellipsis,
@@ -22,8 +24,9 @@ import { m } from "@/paraglide/messages";
 
 export function MealQueueEntry({
   entry,
-  index,
-  count,
+  today,
+  canMoveUp,
+  canMoveDown,
   hero = false,
   disabled,
   error,
@@ -33,9 +36,11 @@ export function MealQueueEntry({
   onUpdate,
 }: {
   entry: QueueEntry;
-  index: number;
-  count: number;
-  /** The next meal: a large card with the cooking actions. */
+  /** The user's local day as `YYYY-MM-DD`. */
+  today: string;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  /** Today's meal: a large card with the cooking actions. */
   hero?: boolean;
   disabled: boolean;
   error: string | null;
@@ -56,6 +61,7 @@ export function MealQueueEntry({
   const name = entry.title;
   const Entry = hero ? "article" : "li";
   const openSheet = () => sheet.current?.showModal();
+  const section = planSection(entry.plannedFor, today);
   const day =
     entry.plannedFor &&
     formatDate(new Date(`${entry.plannedFor}T00:00:00`), {
@@ -119,7 +125,6 @@ export function MealQueueEntry({
                     : m["queue.servings_count"]({ count: entry.servings })}
                 </span>
               )}
-              {day && <span className="pill">{day}</span>}
               {entry.onList && (
                 <span className="pill pill-ok">
                   <Check size={15} aria-hidden="true" />
@@ -181,21 +186,47 @@ export function MealQueueEntry({
           </div>
         </>
       ) : (
-        <button
-          type="button"
-          className="plan-card-button"
-          disabled={disabled}
-          aria-haspopup="dialog"
-          onClick={openSheet}
-        >
-          {art}
-          <span className="plan-card-title">{name}</span>
-          <span className="meta">
-            {[day, minutes > 0 && formatMinutes(minutes)]
-              .filter(Boolean)
-              .join(" · ") || (recipe ? null : m["queue.without_recipe"]())}
-          </span>
-        </button>
+        <>
+          <button
+            type="button"
+            className="plan-card-button"
+            disabled={disabled}
+            aria-haspopup="dialog"
+            onClick={openSheet}
+          >
+            {art}
+            <span className="plan-card-title">{name}</span>
+            <span
+              className={section === "overdue" ? "meta is-overdue" : "meta"}
+            >
+              {[
+                section === "overdue" && m["queue.overdue"](),
+                day,
+                minutes > 0 && formatMinutes(minutes),
+              ]
+                .filter(Boolean)
+                .join(" · ") || (recipe ? null : m["queue.without_recipe"]())}
+            </span>
+          </button>
+          {section !== "today" && (
+            <Button
+              type="button"
+              variant="outline"
+              className="plan-card-today"
+              disabled={disabled}
+              aria-label={m["queue.cook_today_meal"]({ name })}
+              onClick={() => onUpdate({ plannedFor: today })}
+            >
+              <CalendarCheck size={16} aria-hidden="true" />
+              {m["queue.cook_today"]()}
+            </Button>
+          )}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+        </>
       )}
       <Sheet
         ref={sheet}
@@ -263,7 +294,7 @@ export function MealQueueEntry({
             type="button"
             variant="ghost"
             className="icon-action"
-            disabled={disabled || index === 0}
+            disabled={disabled || !canMoveUp}
             aria-label={m["queue.move_up"]({ name })}
             title={m["queue.move_up_short"]()}
             onClick={() => onMove(-1)}
@@ -274,7 +305,7 @@ export function MealQueueEntry({
             type="button"
             variant="ghost"
             className="icon-action"
-            disabled={disabled || index === count - 1}
+            disabled={disabled || !canMoveDown}
             aria-label={m["queue.move_down"]({ name })}
             title={m["queue.move_down_short"]()}
             onClick={() => onMove(1)}

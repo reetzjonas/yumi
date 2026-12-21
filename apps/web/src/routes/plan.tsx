@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ListChecks, Plus, Sparkles } from "lucide-react";
+import { arrangePlan, localDate } from "@yumi/shared";
+import { CalendarCheck, ListChecks, Plus, Sparkles } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, PageHeader } from "@/components/page";
@@ -42,6 +43,7 @@ function MealQueue({
 }) {
   const query = useQueue();
   const queryClient = useQueryClient();
+  const today = localDate(new Date());
   const [announcement, setAnnouncement] = useState("");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const pickerSheet = useRef<HTMLDialogElement>(null);
@@ -83,6 +85,8 @@ function MealQueue({
         );
       } else if (input.status === "skipped")
         toast.success(m["queue.skipped_saved"]());
+      else if (input.plannedFor === today)
+        toast.success(m["queue.planned_today"]());
       else toast.success(m["queue.saved"]());
     },
     onSettled: refresh,
@@ -104,6 +108,8 @@ function MealQueue({
     },
   });
   const entries = query.data ?? [];
+  const { hero, rest } = arrangePlan(entries, today);
+  const shown = hero ? [hero, ...rest] : rest;
   const lists = useShoppingLists();
   const leftovers = useLeftovers();
   const openItems =
@@ -130,13 +136,17 @@ function MealQueue({
     reorder.mutate(ids);
   }
 
+  // Manual order only applies among meals on the same day (or without one).
+  const sameDay = (entry: (typeof entries)[number], index: number) =>
+    shown[index]?.plannedFor === entry.plannedFor;
   const renderEntry = (entry: (typeof entries)[number], index: number) => (
     <MealQueueEntry
       key={`${entry.id}-${entry.plannedFor}-${entry.title}-${entry.note}`}
-      hero={index === 0}
+      hero={entry === hero}
       entry={entry}
-      index={index}
-      count={entries.length}
+      today={today}
+      canMoveUp={sameDay(entry, index - 1)}
+      canMoveDown={sameDay(entry, index + 1)}
       disabled={busy}
       removeError={
         remove.isError && remove.variables.id === entry.id
@@ -150,7 +160,7 @@ function MealQueue({
           : null
       }
       onMove={(offset) => {
-        const target = entries[index + offset];
+        const target = shown[index + offset];
         if (target) move(entry.id, target.id);
       }}
       onUpdate={(input) => update.mutate({ id: entry.id, input })}
@@ -259,7 +269,57 @@ function MealQueue({
             </p>
           )}
           <div className="today" aria-busy={busy}>
-            {entries[0] && renderEntry(entries[0], 0)}
+            {hero ? (
+              renderEntry(hero, 0)
+            ) : (
+              <section
+                className="today-hero today-empty"
+                aria-labelledby="today-empty-title"
+              >
+                <div className="today-hero-body">
+                  <h2 id="today-empty-title" className="today-hero-title">
+                    {m["queue.today_empty_title"]()}
+                  </h2>
+                  <p className="meta">{m["queue.today_empty_hint"]()}</p>
+                  <div className="today-pick">
+                    {rest.slice(0, 3).map((entry) => (
+                      <Button
+                        key={entry.id}
+                        type="button"
+                        variant="outline"
+                        disabled={busy}
+                        aria-label={m["queue.cook_today_meal"]({
+                          name: entry.title,
+                        })}
+                        onClick={() =>
+                          update.mutate({
+                            id: entry.id,
+                            input: { plannedFor: today },
+                          })
+                        }
+                      >
+                        <CalendarCheck size={18} aria-hidden="true" />
+                        <span className="today-pick-title">{entry.title}</span>
+                      </Button>
+                    ))}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      aria-haspopup="dialog"
+                      onClick={() => pickerSheet.current?.showModal()}
+                    >
+                      <Plus size={18} aria-hidden="true" />
+                      {m["queue.plan_recipe"]()}
+                    </Button>
+                  </div>
+                  {update.isError && (
+                    <p className="form-error" role="alert">
+                      {errorMessage(update.error)}
+                    </p>
+                  )}
+                </div>
+              </section>
+            )}
             <div className="today-tiles">
               <Link to="/list" className="stat-tile is-lemon">
                 <span className="stat-tile-label">{m.nav_list()}</span>
@@ -289,9 +349,9 @@ function MealQueue({
               </Link>
             </div>
             <section className="today-next">
-              <h2 className="section-label">{m["queue.up_next"]()}</h2>
+              <h2 className="section-label">{m["queue.planned"]()}</h2>
               <ol className="plan-rail">
-                {entries.slice(1).map((entry, i) => renderEntry(entry, i + 1))}
+                {rest.map((entry, i) => renderEntry(entry, i + (hero ? 1 : 0)))}
                 <li className="plan-card">
                   <button
                     type="button"
