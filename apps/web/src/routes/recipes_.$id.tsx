@@ -16,6 +16,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { AddRecipeToQueue } from "@/components/queue/add-recipe";
 import { RecipeArt } from "@/components/recipes/recipe-art";
+import { RecipeImageFit } from "@/components/recipes/recipe-image-fit";
 import { RecipeInsights } from "@/components/recipes/recipe-insights";
 import { RecipeNotes } from "@/components/recipes/recipe-notes";
 import { RecipeNutrition } from "@/components/recipes/recipe-nutrition";
@@ -161,6 +162,11 @@ function Recipe() {
                       {m["recipes.edit"]()}
                     </Link>
                   </Button>
+                  {recipe.imageKey && (
+                    <RecipeImageFit
+                      recipe={{ ...recipe, imageKey: recipe.imageKey }}
+                    />
+                  )}
                   {canOptimize && (
                     <Button asChild variant="ghost">
                       <Link to="/recipes/$id/edit" params={{ id }}>

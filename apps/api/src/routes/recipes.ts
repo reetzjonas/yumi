@@ -38,6 +38,12 @@ import { visibleTo } from "../catalog";
 import { type HouseholdEnv, requireAuth, requireHousehold } from "../context";
 import { db } from "../db";
 import { assertCategoriesOwned } from "../recipe-categories";
+import {
+  fittedVariants,
+  type ImageVariants,
+  imageVariants,
+  restoredVariants,
+} from "../recipe-image";
 import { recipeIcon, recipeInsights } from "../recipe-insights";
 import { optimizeRecipe } from "../recipe-optimize";
 
@@ -141,12 +147,14 @@ async function loadRecipe(householdId: string, id: string, userId: string) {
     .select({
       ...summaryColumns,
       ...recipeInsights(householdId, userId),
+      imageFitted: sql<boolean>`${recipeImage.original} is not null`,
       description: recipe.description,
       cookingNotes: recipe.cookingNotes,
       sourceUrl: recipe.sourceUrl,
       createdAt: recipe.createdAt,
     })
     .from(recipe)
+    .leftJoin(recipeImage, eq(recipeImage.recipeId, recipe.id))
     .where(and(eq(recipe.id, id), eq(recipe.householdId, householdId)))
     .limit(1);
   if (!row) throw new HTTPException(404, { message: "not_found" });
@@ -207,6 +215,7 @@ async function loadRecipe(householdId: string, id: string, userId: string) {
     categoryId: row.categoryId,
     tags: row.tags,
     imageKey: row.imageKey,
+    imageFitted: row.imageFitted,
     icon: row.icon,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -253,13 +262,52 @@ export type RecipeDetail = Awaited<ReturnType<typeof loadRecipe>>;
 const recipeBody = validator("json", (value) => recipeInputSchema.parse(value));
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-const IMAGE_VARIANTS = { thumb: 400, full: 1200 } as const;
 
-async function resizeImage(bytes: Uint8Array, width: number) {
-  return new Bun.Image(bytes)
-    .resize(width, width * 2, { fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 80 })
-    .bytes();
+/** Stores new variants for a recipe and points `imageKey` at them. */
+async function storeImage(
+  recipeId: string,
+  { thumb, full }: ImageVariants,
+  original: Uint8Array | null,
+) {
+  return db.transaction(async (tx) => {
+    const [image] = await tx
+      .insert(recipeImage)
+      .values({ recipeId, thumb, full, original })
+      .onConflictDoUpdate({
+        target: recipeImage.recipeId,
+        set: {
+          id: sql`gen_random_uuid()`,
+          thumb,
+          full,
+          original,
+          createdAt: sql`now()`,
+        },
+      })
+      .returning({ id: recipeImage.id });
+    if (!image) throw new Error("image upsert returned no row");
+    await tx
+      .update(recipe)
+      .set({ imageKey: image.id })
+      .where(eq(recipe.id, recipeId));
+    return image.id;
+  });
+}
+
+/** The photo as uploaded (`original`, else `full`) that a fit is computed from. */
+async function loadUnfittedImage(householdId: string, id: string) {
+  const [row] = await db
+    .select({ full: recipeImage.full, original: recipeImage.original })
+    .from(recipeImage)
+    .innerJoin(recipe, eq(recipe.id, recipeImage.recipeId))
+    .where(
+      and(eq(recipeImage.recipeId, id), eq(recipe.householdId, householdId)),
+    )
+    .limit(1);
+  if (!row) throw new HTTPException(404, { message: "not_found" });
+  return {
+    original: new Uint8Array(row.original ?? row.full),
+    fitted: row.original !== null,
+  };
 }
 
 async function assertRecipeOwned(householdId: string, id: string) {
@@ -621,33 +669,44 @@ export const recipes = new Hono<HouseholdEnv>()
     if (file.size > MAX_IMAGE_BYTES)
       throw new HTTPException(413, { message: "image_too_large" });
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const [thumb, full] = await Promise.all([
-      resizeImage(bytes, IMAGE_VARIANTS.thumb),
-      resizeImage(bytes, IMAGE_VARIANTS.full),
-    ]).catch(() => {
+    const variants = await imageVariants(bytes).catch(() => {
       throw new HTTPException(400, { message: "invalid_image" });
     });
-    const imageKey = await db.transaction(async (tx) => {
-      const [image] = await tx
-        .insert(recipeImage)
-        .values({ recipeId: id, thumb, full })
-        .onConflictDoUpdate({
-          target: recipeImage.recipeId,
-          set: {
-            id: sql`gen_random_uuid()`,
-            thumb,
-            full,
-            createdAt: sql`now()`,
-          },
-        })
-        .returning({ id: recipeImage.id });
-      if (!image) throw new Error("image upsert returned no row");
-      await tx
-        .update(recipe)
-        .set({ imageKey: image.id })
-        .where(eq(recipe.id, id));
-      return image.id;
+    return c.json({ imageKey: await storeImage(id, variants, null) });
+  })
+  .get(`${ID}/image/fit`, async (c) => {
+    const { original } = await loadUnfittedImage(
+      c.get("householdId"),
+      z.uuid().parse(c.req.param("id")),
+    );
+    const { full } = await fittedVariants(original);
+    return c.body(new Uint8Array(full).buffer, 200, {
+      "content-type": "image/webp",
+      "cache-control": "private, no-store",
     });
+  })
+  .post(`${ID}/image/fit`, async (c) => {
+    const id = z.uuid().parse(c.req.param("id"));
+    const { original } = await loadUnfittedImage(c.get("householdId"), id);
+    const imageKey = await storeImage(
+      id,
+      await fittedVariants(original),
+      original,
+    );
+    return c.json({ imageKey });
+  })
+  .delete(`${ID}/image/fit`, async (c) => {
+    const id = z.uuid().parse(c.req.param("id"));
+    const { original, fitted } = await loadUnfittedImage(
+      c.get("householdId"),
+      id,
+    );
+    if (!fitted) throw new HTTPException(409, { message: "image_not_fitted" });
+    const imageKey = await storeImage(
+      id,
+      await restoredVariants(original),
+      null,
+    );
     return c.json({ imageKey });
   })
   .delete(`${ID}/image`, async (c) => {
