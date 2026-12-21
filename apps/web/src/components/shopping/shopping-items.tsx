@@ -2,6 +2,7 @@ import {
   type learnShoppingOrder,
   type MergedItem,
   mergeShoppingItems,
+  type ShoppingEvent,
   sortShoppingItems,
 } from "@yumi/shared";
 import {
@@ -36,7 +37,6 @@ import {
 import { useShoppingView } from "@/lib/shopping-view";
 import { m } from "@/paraglide/messages";
 
-const SETTLE_MS = 600;
 const LONG_PRESS_MS = 450;
 const GESTURE_SLOP_PX = 10;
 const HINT_KEY = "yumi.shopping.gesture-hint-dismissed";
@@ -100,7 +100,6 @@ function ShoppingRow({
   row,
   checked,
   recipes,
-  disabled,
   error,
   icon,
   fallback,
@@ -111,7 +110,6 @@ function ShoppingRow({
   row: MergedItem;
   checked: boolean;
   recipes: ShoppingList["recipes"];
-  disabled: boolean;
   error?: string;
   icon?: string | null;
   fallback?: string | null;
@@ -133,7 +131,7 @@ function ShoppingRow({
     setDragging(false);
   };
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0 || disabled) return;
+    if (event.button !== 0) return;
     suppressClick.current = false;
     const timer = window.setTimeout(() => {
       if (gesture.current?.mode !== "pending") return;
@@ -203,7 +201,6 @@ function ShoppingRow({
           type="button"
           className="list-item-toggle"
           aria-pressed={checked}
-          disabled={disabled}
           onClick={guarded(onToggle)}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -250,7 +247,6 @@ function ShoppingRow({
 function ShoppingTile({
   row,
   checked,
-  disabled,
   error,
   icon,
   fallback,
@@ -260,7 +256,6 @@ function ShoppingTile({
 }: {
   row: MergedItem;
   checked: boolean;
-  disabled: boolean;
   error?: string;
   icon?: string | null;
   fallback?: string | null;
@@ -287,13 +282,12 @@ function ShoppingTile({
         type="button"
         className="list-tile"
         aria-pressed={checked}
-        disabled={disabled}
         onClick={() => {
           if (suppressClick.current) suppressClick.current = false;
           else onToggle();
         }}
         onPointerDown={(event) => {
-          if (event.button !== 0 || disabled) return;
+          if (event.button !== 0) return;
           suppressClick.current = false;
           press.current = {
             x: event.clientX,
@@ -391,8 +385,7 @@ export function ShoppingItems({
   const events = useShoppingEvents(list.id);
   const sheet = useRef<HTMLDialogElement>(null);
   const [editKey, setEditKey] = useState<string | null>(null);
-  const [actionRow, setActionRow] = useState<string | null>(null);
-  const [settling, setSettling] = useState<Record<string, MergedItem>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [view] = useShoppingView();
   const tiles = view === "tiles";
   const rows = mergeShoppingItems(
@@ -407,28 +400,13 @@ export function ShoppingItems({
         : undefined,
     })),
   );
-  const checkedById = new Map(
-    list.items.map((item) => [item.id, item.checked]),
-  );
-  const openKeys = new Set(
-    rows.filter((row) => !row.checked).map((row) => row.key),
-  );
-  const settled = Object.values(settling).filter(
-    (row) =>
-      !openKeys.has(row.key) &&
-      row.itemIds.every((id) => checkedById.get(id) === true),
-  );
-  const settlingIds = new Set(settled.flatMap((row) => row.itemIds));
-  const settlingKeys = new Set(settled.map((row) => row.key));
   const open = sortShoppingItems(
-    [...rows.filter((row) => !row.checked), ...settled],
+    rows.filter((row) => !row.checked),
     categories,
     categoryOrder,
     learned ?? NO_LEARNING,
   );
-  const done = rows.filter(
-    (row) => row.checked && !row.itemIds.some((id) => settlingIds.has(id)),
-  );
+  const done = rows.filter((row) => row.checked);
   const runs: { categoryId: string | null; rows: MergedItem[] }[] = [];
   for (const row of open) {
     const last = runs.at(-1);
@@ -457,95 +435,83 @@ export function ShoppingItems({
       </EmptyState>
     );
 
-  function send(
-    ids: string[],
-    type: "item_checked" | "item_unchecked",
-    label: string,
-    storeId: string | null,
+  /**
+   * Rows stay tappable while earlier writes are queued: the outbox keeps call order.
+   * mutate() callbacks fire only for the latest call, so each row awaits its own write.
+   */
+  function write(
+    row: MergedItem,
+    batch: ShoppingEvent[],
+    onSuccess: () => void,
   ) {
-    const inverse = type === "item_checked" ? "item_unchecked" : "item_checked";
-    events.mutate(
-      ids.map((id) => itemEvent(id, type, storeId)),
-      {
-        onSuccess: () =>
-          toast(
-            type === "item_checked"
-              ? m["shopping.checked_toast"]({ name: label })
-              : m["shopping.unchecked_toast"]({ name: label }),
-            {
-              className: "shopping-feedback",
-              action: {
-                label: m["shopping.undo"](),
-                onClick: () =>
-                  events.mutate(
-                    ids.map((id) => itemEvent(id, inverse, storeId)),
-                  ),
-              },
-            },
-          ),
-      },
+    setErrors(({ [row.key]: _, ...rest }) => rest);
+    events.mutateAsync(batch).then(onSuccess, (error: unknown) =>
+      setErrors((current) => ({
+        ...current,
+        [row.key]: errorMessage(error),
+      })),
     );
   }
 
   function toggle(row: MergedItem) {
-    setActionRow(row.key);
     const storeId = onActivity();
-    if (settlingKeys.has(row.key)) {
-      setSettling(({ [row.key]: _, ...rest }) => rest);
-      send(row.itemIds, "item_unchecked", row.label, storeId);
-      return;
-    }
-    if (row.checked) {
-      send(row.itemIds, "item_unchecked", row.label, storeId);
-      return;
-    }
-    setSettling((current) => ({ ...current, [row.key]: row }));
-    window.setTimeout(
-      () => setSettling(({ [row.key]: _, ...rest }) => rest),
-      SETTLE_MS,
-    );
-    send(row.itemIds, "item_checked", row.label, storeId);
-  }
-
-  function remove(row: MergedItem) {
-    setActionRow(row.key);
-    const removed = list.items.filter((item) => row.itemIds.includes(item.id));
-    events.mutate(
-      row.itemIds.map((id) => itemEvent(id, "item_removed")),
-      {
-        onSuccess: () =>
-          toast(m["shopping.removed_toast"]({ name: row.label }), {
+    const type = row.checked ? "item_unchecked" : "item_checked";
+    const inverse = row.checked ? "item_checked" : "item_unchecked";
+    write(
+      row,
+      row.itemIds.map((id) => itemEvent(id, type, storeId)),
+      () =>
+        toast(
+          row.checked
+            ? m["shopping.unchecked_toast"]({ name: row.label })
+            : m["shopping.checked_toast"]({ name: row.label }),
+          {
             className: "shopping-feedback",
             action: {
               label: m["shopping.undo"](),
               onClick: () =>
                 events.mutate(
-                  removed.flatMap((item) => {
-                    const restore = { ...addItemEvent(item), itemId: item.id };
-                    return item.checked
-                      ? [restore, itemEvent(item.id, "item_checked")]
-                      : [restore];
-                  }),
+                  row.itemIds.map((id) => itemEvent(id, inverse, storeId)),
                 ),
             },
-          }),
-      },
+          },
+        ),
+    );
+  }
+
+  function remove(row: MergedItem) {
+    const removed = list.items.filter((item) => row.itemIds.includes(item.id));
+    write(
+      row,
+      row.itemIds.map((id) => itemEvent(id, "item_removed")),
+      () =>
+        toast(m["shopping.removed_toast"]({ name: row.label }), {
+          className: "shopping-feedback",
+          action: {
+            label: m["shopping.undo"](),
+            onClick: () =>
+              events.mutate(
+                removed.flatMap((item) => {
+                  const restore = { ...addItemEvent(item), itemId: item.id };
+                  return item.checked
+                    ? [restore, itemEvent(item.id, "item_checked")]
+                    : [restore];
+                }),
+              ),
+          },
+        }),
     );
   }
 
   const renderRow = (row: MergedItem) => {
     const shared = {
       row,
-      checked: row.checked || settlingKeys.has(row.key),
-      disabled: events.isPending,
+      checked: row.checked,
       icon: list.items.find((item) => item.id === row.itemIds[0])?.ingredient
         ?.icon,
       fallback: categories.find((category) => category.id === row.categoryId)
         ?.icon,
-      error:
-        actionRow === row.key && events.isError
-          ? errorMessage(events.error)
-          : undefined,
+      error: errors[row.key],
       onToggle: () => toggle(row),
       onEdit: () => {
         setEditKey(row.key);
