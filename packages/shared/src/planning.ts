@@ -46,6 +46,53 @@ export const queueShoppingInputSchema = queueShoppingPreviewSchema.extend({
   keys: z.array(z.string().min(1).max(210)).max(2000).optional(),
 });
 
+/** A calendar day in the user's local time zone, as `YYYY-MM-DD` like `plannedFor`. */
+export function localDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+export type PlanSection = "today" | "overdue" | "upcoming" | "undated";
+
+export function planSection(
+  plannedFor: string | null,
+  today: string,
+): PlanSection {
+  if (plannedFor === null) return "undated";
+  if (plannedFor === today) return "today";
+  return plannedFor < today ? "overdue" : "upcoming";
+}
+
+const sectionRank: Record<PlanSection, number> = {
+  today: 0,
+  overdue: 1,
+  upcoming: 2,
+  undated: 3,
+};
+
+/**
+ * Arranges queued meals (given in queue order) for the today screen: the hero is
+ * the first meal planned for today; the rest are the other meals for today,
+ * then overdue ones (oldest first), then upcoming ones by date, then undated
+ * ones. Meals on the same day keep their queue order.
+ */
+export function arrangePlan<T extends { plannedFor: string | null }>(
+  entries: readonly T[],
+  today: string,
+): { hero: T | undefined; rest: T[] } {
+  const sorted = [...entries].sort(
+    (a, b) =>
+      sectionRank[planSection(a.plannedFor, today)] -
+        sectionRank[planSection(b.plannedFor, today)] ||
+      (a.plannedFor ?? "").localeCompare(b.plannedFor ?? ""),
+  );
+  const [first] = sorted;
+  return first && planSection(first.plannedFor, today) === "today"
+    ? { hero: first, rest: sorted.slice(1) }
+    : { hero: undefined, rest: sorted };
+}
+
 export const queueRemovalSchema = z.object({
   removeItems: z.enum(["true", "false"]).default("false"),
 });

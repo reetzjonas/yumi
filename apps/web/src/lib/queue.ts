@@ -27,7 +27,7 @@ export async function addQueueEntry(input: QueueEntryInput) {
   await ensureOk(await api.queue.$post({ json: input }));
 }
 
-/** Queues "leftovers of <meal>" as the next meal, ahead of everything planned. */
+/** Queues "leftovers of <meal>" without a day, first among the undated meals. */
 export async function planLeftoverMeal(title: string) {
   const created = await (
     await ensureOk(

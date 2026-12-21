@@ -99,6 +99,22 @@
 .today-hero-actions > :first-child {
   flex: 1;
 }
+.today-empty .today-hero-body {
+  padding-top: 22px;
+}
+.today-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.today-pick > .button {
+  max-width: 100%;
+}
+.today-pick-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 .today-tiles {
   display: grid;
@@ -185,6 +201,16 @@
   line-height: 1.25;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+.plan-card .meta.is-overdue {
+  color: var(--destructive);
+}
+.plan-card-today {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 8px;
+  padding: 0 10px;
+  font-size: 0.8125rem;
 }
 .queue-to-list {
   width: 100%;
