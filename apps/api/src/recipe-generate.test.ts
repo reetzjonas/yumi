@@ -104,6 +104,28 @@ test("a short description becomes an unsaved, catalog-linked draft", async () =>
   ).toEqual([]);
 });
 
+test("the AI files the draft under a household category and reuses tag spelling", async () => {
+  const { c } = await member();
+  const categories = z
+    .array(z.object({ id: z.uuid(), key: z.string().nullable() }))
+    .parse(await (await c.request("/api/recipe-categories")).json());
+  const seeded = await c.request("/api/recipes", {
+    method: "POST",
+    body: JSON.stringify({ title: "Alt", tags: ["Vegetarisch"] }),
+  });
+  expect(seeded.status).toBe(201);
+  const savory = categories.findIndex((item) => item.key === "savory-bakes");
+  answering({ ...written, category: savory, tags: ["vegetarisch", "Ofen"] });
+
+  const response = await generate(c, prompt);
+
+  const { draft } = z
+    .object({ draft: recipeInputSchema })
+    .parse(await response.json());
+  expect(draft.categoryId).toBe(categories[savory]?.id ?? "missing");
+  expect(draft.tags).toEqual(["Vegetarisch", "Ofen"]);
+});
+
 test("an answer without a recipe is rejected", async () => {
   const { c } = await member();
   answering(null);

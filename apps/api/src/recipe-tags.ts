@@ -27,8 +27,18 @@ export async function withHouseholdSpelling(
 ) {
   if (tags.length === 0) return [];
   const known = await householdTags(householdId);
+  return inSpellingOf(
+    known.map((row) => row.tag),
+    tags,
+  );
+}
+
+export function inSpellingOf(
+  known: readonly string[],
+  tags: readonly string[],
+) {
   return uniqueTags(
-    tags.map((tag) => known.find((row) => sameTag(row.tag, tag))?.tag ?? tag),
+    tags.map((tag) => known.find((other) => sameTag(other, tag)) ?? tag),
   );
 }
 

@@ -50,6 +50,7 @@ import {
   restoredVariants,
 } from "../recipe-image";
 import { recipeIcon, recipeInsights } from "../recipe-insights";
+import { labelContext } from "../recipe-labels";
 import { optimizeRecipe } from "../recipe-optimize";
 import {
   deleteTag,
@@ -580,7 +581,11 @@ export const recipes = new Hono<HouseholdEnv>()
         z.uuid().parse(c.req.param("id")),
         c.get("user").id,
       );
-      const result = await optimizeRecipe(recipe, c.req.valid("json"));
+      const result = await optimizeRecipe(
+        recipe,
+        c.req.valid("json"),
+        await labelContext(c.get("householdId")),
+      );
       if (result.status === "unavailable")
         throw new HTTPException(503, { message: "optimize_unavailable" });
       if (result.status === "failed")

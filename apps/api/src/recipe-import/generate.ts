@@ -1,7 +1,18 @@
 import { recipeInputSchema } from "@yumi/shared";
+import { z } from "zod";
 import type { ai } from "../ai";
-import { extractionSchema } from "./ai";
+import {
+  chosenLabels,
+  type LabelContext,
+  labelFields,
+  labelInstructions,
+} from "../recipe-labels";
+import { extractedRecipeSchema } from "./ai";
 import type { RecipeImportDraft } from "./extract";
+
+const generationSchema = z.object({
+  recipe: extractedRecipeSchema.extend(labelFields).nullable(),
+});
 
 export const GENERATE_PROMPT_MAX_LENGTH = 1000;
 
@@ -23,13 +34,14 @@ export type RecipeGenerateResult =
 /** A short dish description to an unsaved draft written by the AI. */
 export async function generateRecipe(
   prompt: string,
+  labels: LabelContext,
   client: typeof ai,
 ): Promise<RecipeGenerateResult> {
   const result = await client.generateStructured(
     "recipe-generate",
-    extractionSchema,
+    generationSchema,
     [
-      { role: "system", content: SYSTEM },
+      { role: "system", content: `${SYSTEM} ${labelInstructions(labels)}` },
       { role: "user", content: prompt },
     ],
   );
@@ -39,6 +51,7 @@ export async function generateRecipe(
   const recipe = result.value.recipe;
   const draft = recipeInputSchema.safeParse({
     ...recipe,
+    ...chosenLabels(labels, recipe),
     ingredients: recipe.ingredients.map((rawText) => ({ rawText })),
     steps: recipe.steps.map((text) => ({ text })),
   });

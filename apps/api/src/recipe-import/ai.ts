@@ -4,19 +4,19 @@ import type { ai } from "../ai";
 import type { RecipeExtractionError } from "./errors";
 import type { ExtractedRecipe } from "./extract";
 
+export const extractedRecipeSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().max(5000).nullable(),
+  category: z.string().trim().max(60).nullable().default(null),
+  servings: z.number().int().min(1).max(100),
+  prepMinutes: z.number().int().min(0).max(10_000).nullable(),
+  cookMinutes: z.number().int().min(0).max(10_000).nullable(),
+  ingredients: z.array(z.string().trim().min(1).max(500)).min(1).max(200),
+  steps: z.array(z.string().trim().min(1).max(5000)).min(1).max(100),
+});
+
 export const extractionSchema = z.object({
-  recipe: z
-    .object({
-      title: z.string().trim().min(1).max(200),
-      description: z.string().max(5000).nullable(),
-      category: z.string().trim().max(60).nullable().default(null),
-      servings: z.number().int().min(1).max(100),
-      prepMinutes: z.number().int().min(0).max(10_000).nullable(),
-      cookMinutes: z.number().int().min(0).max(10_000).nullable(),
-      ingredients: z.array(z.string().trim().min(1).max(500)).min(1).max(200),
-      steps: z.array(z.string().trim().min(1).max(5000)).min(1).max(100),
-    })
-    .nullable(),
+  recipe: extractedRecipeSchema.nullable(),
 });
 
 export async function extractWithAi(

@@ -139,6 +139,15 @@ export async function matchImportCategory(
   );
 }
 
+/** A category as the AI sees it: the household's name, else the de/en default. */
+export function categoryPromptLabel(category: {
+  key: string | null;
+  name: string | null;
+}) {
+  const defaults = defaultRecipeCategory(category.key);
+  return category.name ?? (defaults ? `${defaults.de} / ${defaults.en}` : "");
+}
+
 const MAX_SUGGESTIONS = 40;
 
 const suggestionSchema = z.object({
@@ -190,12 +199,7 @@ export async function suggestCategories(
     .limit(MAX_SUGGESTIONS);
   if (recipes.length === 0) return { status: "success", suggestions: [] };
   const categoryList = categories
-    .map((category, index) => {
-      const defaults = defaultRecipeCategory(category.key);
-      const name =
-        category.name ?? (defaults ? `${defaults.de} / ${defaults.en}` : "");
-      return `${index}: ${name}`;
-    })
+    .map((category, index) => `${index}: ${categoryPromptLabel(category)}`)
     .join("\n");
   const recipeList = recipes
     .map(
