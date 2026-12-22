@@ -153,7 +153,11 @@ describe("ingredient nutrition persistence", () => {
       perServing: { energyKcal: (210 * 2 + onionKcal) / 2 },
       includedIngredients: 2,
       totalIngredients: 3,
-      excludedIngredients: [{ position: 2, reason: "quantity" }],
+      lines: [
+        { status: "counted", weightG: 200 },
+        { status: "counted", weightG: 150 },
+        { status: "missing", reason: "quantity" },
+      ],
     });
   });
 
@@ -211,11 +215,22 @@ describe("ingredient nutrition persistence", () => {
     expect(nutrition).toMatchObject({
       includedIngredients: 8,
       totalIngredients: 10,
-      excludedIngredients: [
-        { position: 2, reason: "quantity" },
-        { position: 7, reason: "quantity" },
-      ],
     });
+    const { lines: statuses } = z
+      .object({
+        lines: z.array(
+          z.object({ status: z.string(), reason: z.string().optional() }),
+        ),
+      })
+      .parse(nutrition);
+    expect(
+      statuses.flatMap((status, position) =>
+        status.status === "counted" ? [] : [{ position, ...status }],
+      ),
+    ).toEqual([
+      { position: 2, status: "missing", reason: "quantity" },
+      { position: 7, status: "missing", reason: "quantity" },
+    ]);
   });
 
   test("excluded lines stay visible but leave nutrition coverage", async () => {
@@ -257,7 +272,7 @@ describe("ingredient nutrition persistence", () => {
           includedIngredients: z.number(),
           totalIngredients: z.number(),
           ignoredIngredients: z.number(),
-          excludedIngredients: z.array(z.unknown()),
+          lines: z.array(z.unknown()),
         }),
         ingredients: z.array(
           z.object({
@@ -271,7 +286,7 @@ describe("ingredient nutrition persistence", () => {
       includedIngredients: 1,
       totalIngredients: 1,
       ignoredIngredients: 1,
-      excludedIngredients: [],
+      lines: [{ status: "counted", weightG: 200 }, { status: "ignored" }],
     });
     expect(body.ingredients[1]).toEqual({
       rawText: "Salz nach Geschmack",
@@ -307,5 +322,114 @@ describe("ingredient nutrition persistence", () => {
         nutritionSource: id === own.id ? null : "global provenance",
       });
     }
+  });
+});
+
+const recipeSchema = z.object({
+  id: z.uuid(),
+  ingredients: z.array(
+    z.object({ id: z.uuid(), ingredientId: z.uuid().nullable() }),
+  ),
+  nutrition: z.object({ lines: z.array(z.unknown()) }),
+});
+
+async function createUnlinkedRecipe(c: Client) {
+  const response = await c.request("/api/recipes", {
+    method: "POST",
+    body: JSON.stringify({
+      title: "Linked later",
+      servings: 1,
+      ingredients: [{ rawText: "200 g fixture", quantity: 200, unit: "g" }],
+    }),
+  });
+  expect(response.status).toBe(201);
+  return recipeSchema.parse(await response.json());
+}
+
+describe("fixing nutrition gaps", () => {
+  test("linking an unlinked line makes it count", async () => {
+    const c = await householdMember("nutrition-link");
+    const own = await create(c, { nutritionPer100g: profile });
+    const recipe = await createUnlinkedRecipe(c);
+    expect(recipe.nutrition.lines).toEqual([
+      { status: "missing", reason: "unlinked" },
+    ]);
+    const [line] = recipe.ingredients;
+
+    const linked = await c.request(
+      `/api/recipes/${recipe.id}/ingredients/${line?.id}`,
+      { method: "PATCH", body: JSON.stringify({ ingredientId: own.id }) },
+    );
+
+    expect(linked.status).toBe(200);
+    const body = recipeSchema.parse(await linked.json());
+    expect(body.ingredients.map((value) => value.ingredientId)).toEqual([
+      own.id,
+    ]);
+    expect(body.nutrition.lines).toEqual([{ status: "counted", weightG: 200 }]);
+  });
+
+  test("a linked ingredient without any data is missing nutrition, not unlinked", async () => {
+    const c = await householdMember("nutrition-empty-link");
+    const empty = await create(c, {});
+    const recipe = await createUnlinkedRecipe(c);
+
+    const linked = await c.request(
+      `/api/recipes/${recipe.id}/ingredients/${recipe.ingredients[0]?.id}`,
+      { method: "PATCH", body: JSON.stringify({ ingredientId: empty.id }) },
+    );
+
+    expect(recipeSchema.parse(await linked.json()).nutrition.lines).toEqual([
+      { status: "missing", reason: "nutrition" },
+    ]);
+  });
+
+  test("a line links only visible ingredients within the own household", async () => {
+    const owner = await householdMember("nutrition-link-owner");
+    const other = await householdMember("nutrition-link-other");
+    const foreign = await create(other, { nutritionPer100g: profile });
+    const own = await create(owner, { nutritionPer100g: profile });
+    const recipe = await createUnlinkedRecipe(owner);
+    const path = `/api/recipes/${recipe.id}/ingredients/${recipe.ingredients[0]?.id}`;
+
+    const foreignIngredient = await owner.request(path, {
+      method: "PATCH",
+      body: JSON.stringify({ ingredientId: foreign.id }),
+    });
+    const foreignRecipe = await other.request(path, {
+      method: "PATCH",
+      body: JSON.stringify({ ingredientId: own.id }),
+    });
+
+    expect(foreignIngredient.status).toBe(400);
+    expect(foreignRecipe.status).toBe(404);
+    const read = await owner.request(`/api/recipes/${recipe.id}`);
+    expect(recipeSchema.parse(await read.json()).ingredients[0]).toMatchObject({
+      ingredientId: null,
+    });
+  });
+
+  test("a household copy of a catalog entry is matched before the original", async () => {
+    const c = await householdMember("nutrition-copy");
+    const [onion] = await db
+      .select({
+        nameDe: ingredient.nameDe,
+        nameEn: ingredient.nameEn,
+        synonyms: ingredient.synonyms,
+      })
+      .from(ingredient)
+      .where(eq(ingredient.key, "onion"));
+    if (!onion) throw new Error("seed onion missing");
+    const copy = await create(c, { ...onion, pieceWeightG: 120 });
+
+    const parsed = await c.request("/api/ingredients/parse", {
+      method: "POST",
+      body: JSON.stringify({ lines: [`1 ${onion.nameDe}`] }),
+    });
+
+    expect(parsed.status).toBe(200);
+    expect(await parsed.json()).toMatchObject([
+      { ingredient: { id: copy.id } },
+    ]);
   });
 });

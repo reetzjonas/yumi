@@ -65,6 +65,8 @@ async function rankIngredients(householdId: string, q: string, limit: number) {
       sql`${contains} desc`,
       sql`${score} desc`,
       sql`length(${ingredient.nameDe})`,
+      // A household's own copy of a catalog entry wins over the original.
+      sql`${ingredient.householdId} is null`,
     )
     .limit(limit);
 }

@@ -52,7 +52,9 @@ export function CreateIngredient({
     mutationFn: async () =>
       (
         await ensureOk(
-          await api.ingredients.suggest.$post({ json: { name: name.trim() } }),
+          await api.ingredients.suggest.$post({
+            json: { name: name.trim(), unit: null },
+          }),
         )
       ).json(),
     onSuccess: (result) => {

@@ -3,12 +3,15 @@ import { ingredientInputSchema } from "./catalog";
 import {
   calculateRecipeNutrition,
   ingredientWeightG,
+  type NutritionLineStatus,
   type NutritionValues,
   nutritionForPortions,
   nutritionPer100g,
   nutritionValuesSchema,
   type RecipeNutritionLine,
+  weightFactorForUnit,
 } from "./nutrition";
+import type { Unit } from "./units";
 
 const profile: NutritionValues = {
   energyKcal: 200,
@@ -124,12 +127,12 @@ describe("calculateRecipeNutrition", () => {
         includedIngredients: 1,
         totalIngredients: 1,
         ignoredIngredients: 0,
-        excludedIngredients: [],
+        lines: [{ status: "counted", weightG: grams }],
       });
     },
   );
 
-  test("aggregates only covered lines and explains every excluded position", () => {
+  test("aggregates only covered lines and explains every missing line", () => {
     const result = calculateRecipeNutrition(
       [
         line,
@@ -165,12 +168,14 @@ describe("calculateRecipeNutrition", () => {
       includedIngredients: 2,
       totalIngredients: 7,
       ignoredIngredients: 0,
-      excludedIngredients: [
-        { position: 1, reason: "quantity" },
-        { position: 2, reason: "nutrition" },
-        { position: 3, reason: "nutrition" },
-        { position: 4, reason: "conversion" },
-        { position: 5, reason: "conversion" },
+      lines: [
+        { status: "counted", weightG: 100 },
+        { status: "missing", reason: "quantity" },
+        { status: "missing", reason: "unlinked" },
+        { status: "missing", reason: "nutrition" },
+        { status: "missing", reason: "conversion" },
+        { status: "missing", reason: "conversion" },
+        { status: "counted", weightG: 50 },
       ],
     });
   });
@@ -199,7 +204,11 @@ describe("calculateRecipeNutrition", () => {
       includedIngredients: 1,
       totalIngredients: 2,
       ignoredIngredients: 1,
-      excludedIngredients: [{ position: 2, reason: "quantity" }],
+      lines: [
+        { status: "counted", weightG: 100 },
+        { status: "ignored" },
+        { status: "missing", reason: "quantity" },
+      ],
     });
   });
 
@@ -211,21 +220,41 @@ describe("calculateRecipeNutrition", () => {
       expect(result).toMatchObject({
         perServing: profile,
         includedIngredients: 1,
-        excludedIngredients: [{ position: 1, reason: "conversion" }],
+        lines: [
+          { status: "counted", weightG: 100 },
+          { status: "missing", reason: "conversion" },
+        ],
       });
     },
   );
 
+  test("a recipe without lines has no nutrition", () => {
+    expect(calculateRecipeNutrition([], 2)).toBeNull();
+  });
+
   test.each([
-    { lines: [] },
-    { lines: [{ ...line, quantity: null }] },
-    { lines: [{ ...line, ingredient: null }] },
-    { lines: [{ ...line, unit: "pack" }] },
-    { lines: [{ ...line, excludeFromNutrition: true }] },
-  ] satisfies readonly { readonly lines: readonly RecipeNutritionLine[] }[])(
-    "returns no estimate when no line has usable data: %p",
-    ({ lines }) => {
-      expect(calculateRecipeNutrition(lines, 2)).toBeNull();
+    [
+      { ...line, quantity: null },
+      { status: "missing", reason: "quantity" },
+    ],
+    [
+      { ...line, ingredient: null },
+      { status: "missing", reason: "unlinked" },
+    ],
+    [
+      { ...line, unit: "pack" },
+      { status: "missing", reason: "conversion" },
+    ],
+    [{ ...line, excludeFromNutrition: true }, { status: "ignored" }],
+  ] satisfies readonly (readonly [RecipeNutritionLine, NutritionLineStatus])[])(
+    "has no values but keeps the line status when nothing counts: %p",
+    (only, status) => {
+      expect(calculateRecipeNutrition([only], 2)).toMatchObject({
+        perServing: null,
+        weightPerServingG: 0,
+        includedIngredients: 0,
+        lines: [status],
+      });
     },
   );
 
@@ -257,7 +286,10 @@ describe("calculateRecipeNutrition", () => {
       includedIngredients: 2,
       totalIngredients: 2,
       ignoredIngredients: 0,
-      excludedIngredients: [],
+      lines: [
+        { status: "counted", weightG: 0 },
+        { status: "counted", weightG: 100 },
+      ],
     });
   });
 });
@@ -318,7 +350,27 @@ describe("ingredientWeightG", () => {
       ],
       2,
     );
-    expect(result?.perServing.energyKcal).toBe(400);
-    expect(result?.excludedIngredients).toEqual([]);
+    expect(result?.perServing?.energyKcal).toBe(400);
+    expect(result?.lines).toEqual([{ status: "counted", weightG: 400 }]);
+  });
+
+  test("a gram conversion per unit makes that unit weigh the entered grams", () => {
+    const weigh = (unit: Unit, quantity: number) => {
+      const { densityGPerMl, pieceWeightG, packSize } = weightFactorForUnit(
+        unit,
+        30,
+      );
+      return ingredientWeightG(quantity, unit, {
+        ...bare,
+        densityGPerMl: densityGPerMl ?? null,
+        pieceWeightG: pieceWeightG ?? null,
+        packSizes: packSize ? [packSize] : [],
+      });
+    };
+    expect(weigh("bunch", 2)).toBe(60);
+    expect(weigh("pcs", 2)).toBe(60);
+    expect(weigh("tbsp", 2)).toBeCloseTo(60);
+    expect(weigh("l", 0.5)).toBeCloseTo(15);
+    expect(weightFactorForUnit("g", 30)).toEqual({});
   });
 });

@@ -1893,3 +1893,43 @@ body [data-sonner-toast][data-styled="true"].shopping-feedback [data-button] {
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
+
+.nutrition-coverage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nutrition-coverage p {
+  margin: 0;
+}
+.nutrition-info {
+  min-width: 44px;
+}
+.nutrition-lines {
+  gap: 0;
+}
+.nutrition-line {
+  display: grid;
+  gap: 8px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+}
+.nutrition-line [data-status="missing"] {
+  color: var(--destructive, inherit);
+}
+.nutrition-fix summary {
+  min-height: 44px;
+  align-content: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+.nutrition-fix-body {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.nutrition-fix-body input {
+  width: 100%;
+  min-width: 0;
+}

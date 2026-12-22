@@ -166,6 +166,8 @@ async function loadRecipe(householdId: string, id: string, userId: string) {
           categoryId: ingredient.categoryId,
         },
         factors: {
+          // Keeps the nested object non-null for a linked ingredient without data.
+          id: ingredient.id,
           nutritionPer100g: ingredient.nutritionPer100g,
           densityGPerMl: ingredient.densityGPerMl,
           pieceWeightG: ingredient.pieceWeightG,
@@ -431,6 +433,40 @@ export const recipes = new Hono<HouseholdEnv>()
     });
     return c.json(await loadRecipe(householdId, id, c.get("user").id));
   })
+  .patch(
+    `${ID}/ingredients/:lineId`,
+    validator("json", (value) =>
+      z.object({ ingredientId: z.uuid() }).parse(value),
+    ),
+    async (c) => {
+      const householdId = c.get("householdId");
+      const id = z.uuid().parse(c.req.param("id"));
+      const lineId = z.uuid().parse(c.req.param("lineId"));
+      const { ingredientId } = c.req.valid("json");
+      await assertRecipeOwned(householdId, id);
+      const [linked] = await db
+        .select({ id: ingredient.id })
+        .from(ingredient)
+        .where(and(eq(ingredient.id, ingredientId), visibleTo(householdId)))
+        .limit(1);
+      if (!linked)
+        throw new HTTPException(400, { message: "invalid_ingredient" });
+      // A link fixes data, like notes: updatedAt (library order) stays untouched.
+      const updated = await db
+        .update(recipeIngredient)
+        .set({ ingredientId })
+        .where(
+          and(
+            eq(recipeIngredient.id, lineId),
+            eq(recipeIngredient.recipeId, id),
+          ),
+        )
+        .returning({ id: recipeIngredient.id });
+      if (updated.length === 0)
+        throw new HTTPException(404, { message: "not_found" });
+      return c.json(await loadRecipe(householdId, id, c.get("user").id));
+    },
+  )
   .post(
     `${ID}/optimize`,
     validator("json", (value) =>
