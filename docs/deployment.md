@@ -47,35 +47,37 @@ its callers must keep their manual or deterministic workflow when the module rep
 `unavailable` or `error`. There are no browser settings containing provider credentials.
 Use `extraEnv` for configuration and `extraEnvFrom` with a Kubernetes Secret for keys.
 
-| Variable                       | Default                     | Purpose                                                                                                                |
-| ------------------------------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `AI_ENABLED`                   | `false`                     | Enable AI calls; flags accept exactly `true` or `false`.                                                               |
-| `AI_PROVIDER`                  | `openrouter`                | `openrouter`, `openai`, `anthropic`, or `ollama`.                                                                      |
-| `AI_MODEL`                     | unset                       | Shared model identifier; no paid model is selected automatically.                                                      |
-| `OPENROUTER_API_KEY`           | unset                       | Required for OpenRouter.                                                                                               |
-| `OPENAI_API_KEY`               | unset                       | Required for direct OpenAI.                                                                                            |
-| `ANTHROPIC_API_KEY`            | unset                       | Required for direct Anthropic.                                                                                         |
-| `OLLAMA_BASE_URL`              | `http://localhost:11434/v1` | OpenAI-compatible Ollama endpoint, including `/v1`; no key required.                                                   |
-| `AI_BASE_URL`                  | provider default            | Optional endpoint override for the selected provider, including its API path. Takes precedence over `OLLAMA_BASE_URL`. |
-| `AI_TIMEOUT_MS`                | `30000`                     | Total call budget including retries (1 to 300000 ms).                                                                  |
-| `AI_MAX_RETRIES`               | `2`                         | SDK retries for transient failures (0 to 5); authentication and validation errors are not retried.                     |
-| `AI_RECIPE_IMPORT_ENABLED`     | `true`                      | Enable `recipe-import` when AI is globally enabled.                                                                    |
-| `AI_INGREDIENT_PARSE_ENABLED`  | `true`                      | Enable `ingredient-parse` when AI is globally enabled.                                                                 |
-| `AI_INGREDIENT_CREATE_ENABLED` | `true`                      | Enable `ingredient-create` when AI is globally enabled.                                                                |
-| `AI_MEAL_PLAN_ENABLED`         | `true`                      | Enable `meal-plan` (week suggestion) when AI is globally enabled.                                                      |
-| `AI_RECIPE_OPTIMIZE_ENABLED`   | `true`                      | Enable `recipe-optimize` (rework an existing recipe) when AI is globally enabled.                                      |
-| `AI_RECIPE_GENERATE_ENABLED`   | `true`                      | Enable `recipe-generate` (write a recipe from a short description) when AI is globally enabled.                        |
-| `AI_RECIPE_CATEGORIZE_ENABLED` | `true`                      | Enable `recipe-categorize` (propose categories for uncategorized recipes) when AI is globally enabled.                 |
-| `AI_RECIPE_IMPORT_MODEL`       | `AI_MODEL`                  | Model override for recipe extraction; select a vision-capable model for photos.                                        |
-| `AI_INGREDIENT_PARSE_MODEL`    | `AI_MODEL`                  | Model override for batched ingredient parsing.                                                                         |
-| `AI_INGREDIENT_CREATE_MODEL`   | `AI_MODEL`                  | Model override for ingredient proposals.                                                                               |
-| `AI_MEAL_PLAN_MODEL`           | `AI_MODEL`                  | Model override for the week suggestion.                                                                                |
-| `AI_RECIPE_OPTIMIZE_MODEL`     | `AI_MODEL`                  | Model override for recipe optimization.                                                                                |
-| `AI_RECIPE_GENERATE_MODEL`     | `AI_MODEL`                  | Model override for writing a recipe from a description.                                                                |
-| `AI_RECIPE_CATEGORIZE_MODEL`   | `AI_MODEL`                  | Model override for proposing recipe categories.                                                                        |
-| `VAPID_PUBLIC_KEY`             | unset                       | Web Push public key. Push notifications are off unless both VAPID keys are set (`bunx web-push generate-vapid-keys`).  |
-| `VAPID_PRIVATE_KEY`            | unset                       | Web Push private key; keep it in a Secret (`extraEnvFrom`).                                                            |
-| `VAPID_SUBJECT`                | `BETTER_AUTH_URL`           | Contact URL or `mailto:` address sent to the push services.                                                            |
+| Variable                       | Default                            | Purpose                                                                                                                |
+| ------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `AI_ENABLED`                   | `false`                            | Enable AI calls; flags accept exactly `true` or `false`.                                                               |
+| `AI_PROVIDER`                  | `openrouter`                       | `openrouter`, `openai`, `anthropic`, or `ollama`.                                                                      |
+| `AI_MODEL`                     | unset                              | Shared model identifier; no paid model is selected automatically.                                                      |
+| `OPENROUTER_API_KEY`           | unset                              | Required for OpenRouter.                                                                                               |
+| `OPENAI_API_KEY`               | unset                              | Required for direct OpenAI.                                                                                            |
+| `ANTHROPIC_API_KEY`            | unset                              | Required for direct Anthropic.                                                                                         |
+| `OLLAMA_BASE_URL`              | `http://localhost:11434/v1`        | OpenAI-compatible Ollama endpoint, including `/v1`; no key required.                                                   |
+| `AI_BASE_URL`                  | provider default                   | Optional endpoint override for the selected provider, including its API path. Takes precedence over `OLLAMA_BASE_URL`. |
+| `AI_TIMEOUT_MS`                | `30000`                            | Total call budget including retries (1 to 300000 ms).                                                                  |
+| `AI_MAX_RETRIES`               | `2`                                | SDK retries for transient failures (0 to 5); authentication and validation errors are not retried.                     |
+| `AI_RECIPE_IMPORT_ENABLED`     | `true`                             | Enable `recipe-import` when AI is globally enabled.                                                                    |
+| `AI_INGREDIENT_PARSE_ENABLED`  | `true`                             | Enable `ingredient-parse` when AI is globally enabled.                                                                 |
+| `AI_INGREDIENT_CREATE_ENABLED` | `true`                             | Enable `ingredient-create` when AI is globally enabled.                                                                |
+| `AI_MEAL_PLAN_ENABLED`         | `true`                             | Enable `meal-plan` (week suggestion) when AI is globally enabled.                                                      |
+| `AI_RECIPE_OPTIMIZE_ENABLED`   | `true`                             | Enable `recipe-optimize` (rework an existing recipe) when AI is globally enabled.                                      |
+| `AI_RECIPE_GENERATE_ENABLED`   | `true`                             | Enable `recipe-generate` (write a recipe from a short description) when AI is globally enabled.                        |
+| `AI_RECIPE_CATEGORIZE_ENABLED` | `true`                             | Enable `recipe-categorize` (propose categories for uncategorized recipes) when AI is globally enabled.                 |
+| `AI_RECIPE_IMPORT_MODEL`       | `AI_MODEL`                         | Model override for recipe extraction; select a vision-capable model for photos.                                        |
+| `AI_INGREDIENT_PARSE_MODEL`    | `AI_MODEL`                         | Model override for batched ingredient parsing.                                                                         |
+| `AI_INGREDIENT_CREATE_MODEL`   | `AI_MODEL`                         | Model override for ingredient proposals.                                                                               |
+| `AI_MEAL_PLAN_MODEL`           | `AI_MODEL`                         | Model override for the week suggestion.                                                                                |
+| `AI_RECIPE_OPTIMIZE_MODEL`     | `AI_MODEL`                         | Model override for recipe optimization.                                                                                |
+| `AI_RECIPE_GENERATE_MODEL`     | `AI_MODEL`                         | Model override for writing a recipe from a description.                                                                |
+| `AI_RECIPE_CATEGORIZE_MODEL`   | `AI_MODEL`                         | Model override for proposing recipe categories.                                                                        |
+| `AI_RECIPE_IMAGE_FIT_ENABLED`  | `true`                             | Enable `recipe-image-fit` (AI outpainting when a photo is extended to the view ratios, ADR 0020). OpenRouter only.     |
+| `AI_RECIPE_IMAGE_FIT_MODEL`    | `black-forest-labs/flux-3-1-image` | OpenRouter Image API model for outpainting; does not fall back to `AI_MODEL`. The mask is honored by FLUX 3.1.         |
+| `VAPID_PUBLIC_KEY`             | unset                              | Web Push public key. Push notifications are off unless both VAPID keys are set (`bunx web-push generate-vapid-keys`).  |
+| `VAPID_PRIVATE_KEY`            | unset                              | Web Push private key; keep it in a Secret (`extraEnvFrom`).                                                            |
+| `VAPID_SUBJECT`                | `BETTER_AUTH_URL`                  | Contact URL or `mailto:` address sent to the push services.                                                            |
 
 Set `AI_ENABLED=true`, a model, and the selected provider's key to enable a hosted
 provider. For local inference set `AI_PROVIDER=ollama`, choose an installed model
@@ -87,7 +89,8 @@ Invalid configuration raises `AiConfigurationError`, listing field names only.
 Settings are read when the server module loads; restart after changing them.
 
 Server callers import `ai` from `apps/api/src/ai` and use
-`ai.capability(feature)` or `ai.generateStructured(feature, zodSchema, prompt)`.
+`ai.capability(feature)`, `ai.generateStructured(feature, zodSchema, prompt)`, or
+`ai.editImage(imageFeature, { prompt, image, mask })` for OpenRouter's Image API.
 Features are `recipe-import`, `ingredient-parse`, and `ingredient-create`.
 Prompts can be text or SDK model messages, including image parts. Results discriminate
 on `status`: `success` carries `value` and token `usage`, `unavailable` carries a

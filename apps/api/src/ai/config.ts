@@ -10,6 +10,11 @@ export const aiFeatures = [
   "recipe-categorize",
 ] as const;
 export type AiFeature = (typeof aiFeatures)[number];
+/** Features that edit images through OpenRouter's Image API, not a chat model. */
+export const aiImageFeatures = ["recipe-image-fit"] as const;
+export type AiImageFeature = (typeof aiImageFeatures)[number];
+/** Masked outpainting: extends a photo without re-rendering it (ADR 0020). */
+export const DEFAULT_IMAGE_FIT_MODEL = "black-forest-labs/flux-3-1-image";
 export type AiProvider = "openrouter" | "openai" | "anthropic" | "ollama";
 
 const flag = z.enum(["true", "false"]).transform((value) => value === "true");
@@ -39,6 +44,8 @@ const envSchema = z.object({
   AI_RECIPE_GENERATE_MODEL: optionalText,
   AI_RECIPE_CATEGORIZE_ENABLED: flag.default(true),
   AI_RECIPE_CATEGORIZE_MODEL: optionalText,
+  AI_RECIPE_IMAGE_FIT_ENABLED: flag.default(true),
+  AI_RECIPE_IMAGE_FIT_MODEL: optionalText,
   AI_TIMEOUT_MS: z.coerce.number().int().min(1).max(300_000).default(30_000),
   AI_MAX_RETRIES: z.coerce.number().int().min(0).max(5).default(2),
   OPENROUTER_API_KEY: optionalText,
@@ -56,7 +63,7 @@ export type AiConfig = {
   readonly maxRetries: number;
   readonly features: Readonly<
     Record<
-      AiFeature,
+      AiFeature | AiImageFeature,
       { readonly enabled: boolean; readonly model: string | undefined }
     >
   >;
@@ -123,6 +130,10 @@ export function readAiConfig(
       "recipe-categorize": {
         enabled: env.AI_RECIPE_CATEGORIZE_ENABLED,
         model: env.AI_RECIPE_CATEGORIZE_MODEL ?? env.AI_MODEL,
+      },
+      "recipe-image-fit": {
+        enabled: env.AI_RECIPE_IMAGE_FIT_ENABLED,
+        model: env.AI_RECIPE_IMAGE_FIT_MODEL ?? DEFAULT_IMAGE_FIT_MODEL,
       },
     },
   };

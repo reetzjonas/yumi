@@ -1,8 +1,11 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, onTestFinished, spyOn, test } from "bun:test";
 import { cookLog, recipeStep } from "@yumi/db/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { ai, createAi } from "./ai";
+import { aiServer } from "./ai/test-server";
 import { db } from "./db";
+import { decodePng, encodePng } from "./recipe-image/png";
 import { type Client, client, householdMember, signUp } from "./test/client";
 
 const recipeSchema = z.object({
@@ -605,19 +608,24 @@ describe("recipes", () => {
     expect(before.imageFitted).toBe(false);
     expect(await sizeOf("full")).toMatchObject({ width: 1200, height: 300 });
 
+    useImageAi(createAi({ ...aiServer("openrouter").config, enabled: false }));
     const fitUrl = `/api/recipes/${recipe.id}/image/fit`;
-    const preview = await c.request(fitUrl);
-    expect(
-      await new Bun.Image(
-        new Uint8Array(await preview.arrayBuffer()),
-      ).metadata(),
-    ).toMatchObject({ width: 1200, height: 750 });
+    const preview = await c.request(`${fitUrl}/preview`, { method: "POST" });
+    expect(preview.headers.get("x-image-fit-method")).toBe("mirror");
+    const canvas = new Uint8Array(await preview.arrayBuffer());
+    expect(await new Bun.Image(canvas).metadata()).toMatchObject({
+      width: 1200,
+      height: 1032,
+    });
     expect((await detail()).imageFitted).toBe(false);
-    expect((await other.request(fitUrl)).status).toBe(404);
-    expect((await other.request(fitUrl, { method: "POST" })).status).toBe(404);
+    expect(
+      (await other.request(`${fitUrl}/preview`, { method: "POST" })).status,
+    ).toBe(404);
+    expect((await saveFit(other, fitUrl, canvas)).status).toBe(404);
+    expect((await saveFit(c, fitUrl, wide)).status).toBe(400);
     expect((await c.request(fitUrl, { method: "DELETE" })).status).toBe(409);
 
-    expect((await c.request(fitUrl, { method: "POST" })).status).toBe(200);
+    expect((await saveFit(c, fitUrl, canvas)).status).toBe(200);
     const fitted = await detail();
     expect(fitted.imageFitted).toBe(true);
     expect(fitted.imageKey).not.toBe(before.imageKey);
@@ -629,4 +637,105 @@ describe("recipes", () => {
     expect(await sizeOf("full")).toMatchObject({ width: 1200, height: 300 });
     expect(await sizeOf("thumb")).toMatchObject({ width: 400, height: 100 });
   });
+
+  test("AI paints the added canvas through a mask and the photo keeps its pixels", async () => {
+    const c = await householdMember("painter");
+    const recipe = await createRecipe(c, { title: "Hohes Foto" });
+    const blue = solid(300, 600, [0, 0, 255]);
+    const form = new FormData();
+    form.append("image", new File([blue], "tall.png"));
+    await c.request(`/api/recipes/${recipe.id}/image`, {
+      method: "PUT",
+      body: form,
+    });
+    const requests: unknown[] = [];
+    const server = aiServer("openrouter", ({ body }) => {
+      requests.push(body);
+      return Response.json({
+        data: [{ b64_json: solid(64, 40, [255, 0, 0]).toString("base64") }],
+      });
+    });
+    useImageAi(server.client);
+
+    const preview = await c.request(
+      `/api/recipes/${recipe.id}/image/fit/preview`,
+      { method: "POST" },
+    );
+
+    expect(preview.headers.get("x-image-fit-method")).toBe("ai");
+    const pixels = decodePng(
+      await new Bun.Image(new Uint8Array(await preview.arrayBuffer()))
+        .png()
+        .bytes(),
+    );
+    expect({ width: pixels.width, height: pixels.height }).toEqual({
+      width: 960,
+      height: 600,
+    });
+    const rgb = (x: number, y: number) =>
+      [0, 1, 2].map((c) => pixels.data[(y * pixels.width + x) * 4 + c] ?? 0);
+    expect(rgb(10, 300)[0]).toBeGreaterThan(200);
+    expect(rgb(480, 300)[2]).toBeGreaterThan(200);
+    expect(requests).toEqual([
+      expect.objectContaining({
+        model: "black-forest-labs/flux-3-1-image",
+        provider: {
+          options: {
+            "black-forest-labs": {
+              mask: expect.stringMatching(/^data:image\/png;base64,/),
+            },
+          },
+        },
+      }),
+    ]);
+  });
+
+  test("a failing image model falls back to the mirrored fill", async () => {
+    const c = await householdMember("paint-failure");
+    const recipe = await createRecipe(c, { title: "Fallback" });
+    const form = new FormData();
+    form.append("image", new File([solid(300, 600, [0, 0, 255])], "tall.png"));
+    await c.request(`/api/recipes/${recipe.id}/image`, {
+      method: "PUT",
+      body: form,
+    });
+    const server = aiServer(
+      "openrouter",
+      () => new Response(null, { status: 502 }),
+    );
+    useImageAi(server.client);
+
+    const preview = await c.request(
+      `/api/recipes/${recipe.id}/image/fit/preview`,
+      { method: "POST" },
+    );
+
+    expect(preview.status).toBe(200);
+    expect(preview.headers.get("x-image-fit-method")).toBe("mirror");
+    expect(server.events).toEqual([
+      expect.objectContaining({
+        feature: "recipe-image-fit",
+        status: "error",
+        failure: expect.objectContaining({ statusCode: 502 }),
+      }),
+    ]);
+  });
 });
+
+function useImageAi(client: typeof ai) {
+  const edit = spyOn(ai, "editImage").mockImplementation(client.editImage);
+  onTestFinished(() => edit.mockRestore());
+}
+
+function saveFit(member: Client, fitUrl: string, canvas: Uint8Array) {
+  const body = new FormData();
+  body.append("image", new File([canvas], "fit.webp"));
+  return member.request(fitUrl, { method: "POST", body });
+}
+
+function solid(width: number, height: number, [r, g, b]: number[]) {
+  const data = new Uint8Array(width * height * 4);
+  for (let p = 0; p < width * height; p++)
+    data.set([r ?? 0, g ?? 0, b ?? 0, 255], p * 4);
+  return encodePng({ width, height, data });
+}

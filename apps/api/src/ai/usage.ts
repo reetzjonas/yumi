@@ -5,7 +5,7 @@ import {
   NoOutputGeneratedError,
   RetryError,
 } from "ai";
-import type { AiFeature, AiProvider } from "./config";
+import type { AiFeature, AiImageFeature, AiProvider } from "./config";
 
 export type AiUsage = {
   readonly inputTokens: number | null;
@@ -23,7 +23,7 @@ export type AiFailure = {
 export type AiUsageEvent = {
   readonly event: "ai.generate";
   readonly callId: string;
-  readonly feature: AiFeature;
+  readonly feature: AiFeature | AiImageFeature;
   readonly provider: AiProvider;
   readonly model: string | null;
   readonly durationMs: number;
@@ -37,7 +37,8 @@ export type AiUnavailableReason =
   | "disabled"
   | "feature-disabled"
   | "missing-api-key"
-  | "missing-model";
+  | "missing-model"
+  | "unsupported-provider";
 
 export type AiUsageLogger = (event: AiUsageEvent) => void;
 
