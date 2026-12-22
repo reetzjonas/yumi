@@ -262,13 +262,22 @@ export async function uploadRecipeImage(id: string, file: File) {
   return (await res.json()) as { imageKey: string };
 }
 
-export function recipeImageFitPreviewUrl(id: string) {
-  return `/api/recipes/${id}/image/fit`;
+/** The extended photo to preview; saving posts this exact image back. */
+export async function previewRecipeImageFit(id: string) {
+  const res = await ensureOk(
+    await fetch(`/api/recipes/${id}/image/fit/preview`, { method: "POST" }),
+  );
+  return {
+    canvas: await res.blob(),
+    painted: res.headers.get("x-image-fit-method") === "ai",
+  };
 }
 
-export async function fitRecipeImage(id: string) {
+export async function fitRecipeImage(id: string, canvas: Blob) {
+  const body = new FormData();
+  body.append("image", canvas, "fit.webp");
   await ensureOk(
-    await fetch(`/api/recipes/${id}/image/fit`, { method: "POST" }),
+    await fetch(`/api/recipes/${id}/image/fit`, { method: "POST", body }),
   );
 }
 

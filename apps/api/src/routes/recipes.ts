@@ -34,13 +34,16 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { validator } from "hono/validator";
 import { z } from "zod";
+import { ai } from "../ai";
 import { visibleTo } from "../catalog";
 import { type HouseholdEnv, requireAuth, requireHousehold } from "../context";
 import { db } from "../db";
 import { assertCategoriesOwned } from "../recipe-categories";
 import {
+  fitPreview,
   fittedVariants,
   type ImageVariants,
+  InvalidFitCanvasError,
   imageVariants,
   restoredVariants,
 } from "../recipe-image";
@@ -291,6 +294,17 @@ async function storeImage(
       .where(eq(recipe.id, recipeId));
     return image.id;
   });
+}
+
+/** The `image` file of a multipart request, within the upload size cap. */
+async function formImage(request: Request) {
+  const form = await request.formData().catch(() => null);
+  const file = form?.get("image");
+  if (!(file instanceof File))
+    throw new HTTPException(400, { message: "invalid_image" });
+  if (file.size > MAX_IMAGE_BYTES)
+    throw new HTTPException(413, { message: "image_too_large" });
+  return new Uint8Array(await file.arrayBuffer());
 }
 
 /** The photo as uploaded (`original`, else `full`) that a fit is computed from. */
@@ -662,38 +676,34 @@ export const recipes = new Hono<HouseholdEnv>()
     const householdId = c.get("householdId");
     const id = z.uuid().parse(c.req.param("id"));
     await assertRecipeOwned(householdId, id);
-    const form = await c.req.formData().catch(() => null);
-    const file = form?.get("image");
-    if (!(file instanceof File))
-      throw new HTTPException(400, { message: "invalid_image" });
-    if (file.size > MAX_IMAGE_BYTES)
-      throw new HTTPException(413, { message: "image_too_large" });
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const bytes = await formImage(c.req.raw);
     const variants = await imageVariants(bytes).catch(() => {
       throw new HTTPException(400, { message: "invalid_image" });
     });
     return c.json({ imageKey: await storeImage(id, variants, null) });
   })
-  .get(`${ID}/image/fit`, async (c) => {
+  .post(`${ID}/image/fit/preview`, async (c) => {
     const { original } = await loadUnfittedImage(
       c.get("householdId"),
       z.uuid().parse(c.req.param("id")),
     );
-    const { full } = await fittedVariants(original);
-    return c.body(new Uint8Array(full).buffer, 200, {
+    const { canvas, method } = await fitPreview(original, ai);
+    return c.body(new Uint8Array(canvas).buffer, 200, {
       "content-type": "image/webp",
       "cache-control": "private, no-store",
+      "x-image-fit-method": method,
     });
   })
   .post(`${ID}/image/fit`, async (c) => {
     const id = z.uuid().parse(c.req.param("id"));
     const { original } = await loadUnfittedImage(c.get("householdId"), id);
-    const imageKey = await storeImage(
-      id,
-      await fittedVariants(original),
-      original,
-    );
-    return c.json({ imageKey });
+    const canvas = await formImage(c.req.raw);
+    const variants = await fittedVariants(original, canvas).catch((error) => {
+      if (error instanceof InvalidFitCanvasError)
+        throw new HTTPException(400, { message: "invalid_image" });
+      throw error;
+    });
+    return c.json({ imageKey: await storeImage(id, variants, original) });
   })
   .delete(`${ID}/image/fit`, async (c) => {
     const id = z.uuid().parse(c.req.param("id"));

@@ -61,21 +61,15 @@ function sample(image: Blurred, x: number, y: number, c: number) {
   );
 }
 
-/** Canvas size that contains the photo at `ratio` (width / height) without cropping. */
-export function extendedSize(width: number, height: number, ratio: number) {
-  return width / height > ratio
-    ? { width, height: Math.round(width / ratio) }
-    : { width: Math.round(height * ratio), height };
-}
+export type Size = { width: number; height: number };
 
 /**
- * Extends the photo to `ratio` without cropping or altering it: the added
+ * Extends the photo to `size`, centered, without cropping or altering it: the added
  * bands mirror the photo's edges and blur more the further they are from the
  * photo, so the seam stays soft and the fill never reads as content. The blur
  * runs on a downscaled canvas because the fill carries no detail anyway.
  */
-export function extendPixels(photo: Pixels, ratio: number) {
-  const size = extendedSize(photo.width, photo.height, ratio);
+export function extendPixels(photo: Pixels, size: Size) {
   const at = {
     x: Math.floor((size.width - photo.width) / 2),
     y: Math.floor((size.height - photo.height) / 2),

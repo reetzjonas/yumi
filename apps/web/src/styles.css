@@ -1242,6 +1242,11 @@ select:focus-visible {
   height: auto;
   border-radius: var(--radius-card);
 }
+.recipe-image-fit-pending,
+.recipe-image-fit-method {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+}
 .recipe-image-actions {
   display: flex;
   flex-wrap: wrap;
