@@ -61,7 +61,14 @@ capabilities are excluded. See [household transfer](data-transfer.md).
   and the household's `lastCookedAt`. The history endpoint returns the last ten
   household cooking events and actor names. Recipe list suggestions combine with
   search and tag filters: personal ratings of at least four stars, known total
-  times up to thirty minutes, or never-cooked/oldest-cooked first.
+  times up to thirty minutes, or never-cooked/oldest-cooked first. Without a
+  suggestion the list filters by several tags (all must match), `maxMinutes`
+  (known total time) and `minRating` (my rating) and sorts by `sort`
+  (`recent`, `rating`, `cooked`, `time`, `title`).
+- `recipe.tags` keep the household's spelling: a tag that differs only in case
+  is stored as the existing one. `GET /api/recipes/tags` returns tags with
+  recipe counts; `PATCH` renames (merging into an existing tag) and `DELETE`
+  removes a tag in every recipe without changing `updated_at`.
 - `POST /api/recipes/:id/cooked` accepts `{ requestId: UUID }` and records the acting user in the active household. Repeating the same request for the same household and recipe returns `{ ok: true }` without another log; reusing the ID for another recipe or household returns `409 request_id_conflict`. A foreign or missing recipe returns `404 not_found`.
 - `share_link`: id, recipe_id (cascade delete), unique 256-bit token, expires_at?,
   created_at. Members manage independent links; public reads check expiry and

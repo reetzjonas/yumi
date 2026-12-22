@@ -364,6 +364,9 @@
   display: grid;
   gap: 8px;
 }
+.recipe-filters > .field {
+  margin-bottom: 16px;
+}
 .recipe-filters legend {
   margin-bottom: 8px;
   font-weight: 700;
