@@ -106,6 +106,7 @@ describe("AI availability", () => {
         AI_RECIPE_IMPORT_MODEL: "vision-model",
         AI_INGREDIENT_PARSE_MODEL: "batch-model",
         AI_RECIPE_GENERATE_MODEL: "writer-model",
+        AI_RECIPE_CATEGORIZE_MODEL: "sorter-model",
       }),
       (event) => server.events.push(event),
     );
@@ -128,6 +129,7 @@ describe("AI availability", () => {
         "shared-model",
         "shared-model",
         "writer-model",
+        "sorter-model",
       ].map((name) => ({
         status: "success",
         value: { name },

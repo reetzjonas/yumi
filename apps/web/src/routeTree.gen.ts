@@ -29,6 +29,8 @@ import { Route as MoreSettingsRouteImport } from './routes/more.settings'
 import { Route as MoreStoresRouteImport } from './routes/more.stores'
 import { Route as PlanSuggestionsRouteImport } from './routes/plan_.suggestions'
 import { Route as RecipesIdRouteImport } from './routes/recipes_.$id'
+import { Route as RecipesCategoriesRouteImport } from './routes/recipes_.categories'
+import { Route as RecipesCategorizeRouteImport } from './routes/recipes_.categorize'
 import { Route as RecipesImportRouteImport } from './routes/recipes_.import'
 import { Route as RecipesNewRouteImport } from './routes/recipes_.new'
 import { Route as ShareTokenRouteImport } from './routes/share.$token'
@@ -134,6 +136,16 @@ const RecipesIdRoute = RecipesIdRouteImport.update({
   path: '/recipes/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RecipesCategoriesRoute = RecipesCategoriesRouteImport.update({
+  id: '/recipes_/categories',
+  path: '/recipes/categories',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecipesCategorizeRoute = RecipesCategorizeRouteImport.update({
+  id: '/recipes_/categorize',
+  path: '/recipes/categorize',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RecipesImportRoute = RecipesImportRouteImport.update({
   id: '/recipes_/import',
   path: '/recipes/import',
@@ -175,6 +187,8 @@ export interface FileRoutesByFullPath {
   '/more/stores': typeof MoreStoresRoute
   '/plan/suggestions': typeof PlanSuggestionsRoute
   '/recipes/$id': typeof RecipesIdRoute
+  '/recipes/categories': typeof RecipesCategoriesRoute
+  '/recipes/categorize': typeof RecipesCategorizeRoute
   '/recipes/import': typeof RecipesImportRoute
   '/recipes/new': typeof RecipesNewRoute
   '/share/$token': typeof ShareTokenRoute
@@ -201,6 +215,8 @@ export interface FileRoutesByTo {
   '/more/stores': typeof MoreStoresRoute
   '/plan/suggestions': typeof PlanSuggestionsRoute
   '/recipes/$id': typeof RecipesIdRoute
+  '/recipes/categories': typeof RecipesCategoriesRoute
+  '/recipes/categorize': typeof RecipesCategorizeRoute
   '/recipes/import': typeof RecipesImportRoute
   '/recipes/new': typeof RecipesNewRoute
   '/share/$token': typeof ShareTokenRoute
@@ -228,6 +244,8 @@ export interface FileRoutesById {
   '/more/stores': typeof MoreStoresRoute
   '/plan_/suggestions': typeof PlanSuggestionsRoute
   '/recipes_/$id': typeof RecipesIdRoute
+  '/recipes_/categories': typeof RecipesCategoriesRoute
+  '/recipes_/categorize': typeof RecipesCategorizeRoute
   '/recipes_/import': typeof RecipesImportRoute
   '/recipes_/new': typeof RecipesNewRoute
   '/share/$token': typeof ShareTokenRoute
@@ -256,6 +274,8 @@ export interface FileRouteTypes {
     | '/more/stores'
     | '/plan/suggestions'
     | '/recipes/$id'
+    | '/recipes/categories'
+    | '/recipes/categorize'
     | '/recipes/import'
     | '/recipes/new'
     | '/share/$token'
@@ -282,6 +302,8 @@ export interface FileRouteTypes {
     | '/more/stores'
     | '/plan/suggestions'
     | '/recipes/$id'
+    | '/recipes/categories'
+    | '/recipes/categorize'
     | '/recipes/import'
     | '/recipes/new'
     | '/share/$token'
@@ -308,6 +330,8 @@ export interface FileRouteTypes {
     | '/more/stores'
     | '/plan_/suggestions'
     | '/recipes_/$id'
+    | '/recipes_/categories'
+    | '/recipes_/categorize'
     | '/recipes_/import'
     | '/recipes_/new'
     | '/share/$token'
@@ -335,6 +359,8 @@ export interface RootRouteChildren {
   MoreStoresRoute: typeof MoreStoresRoute
   PlanSuggestionsRoute: typeof PlanSuggestionsRoute
   RecipesIdRoute: typeof RecipesIdRoute
+  RecipesCategoriesRoute: typeof RecipesCategoriesRoute
+  RecipesCategorizeRoute: typeof RecipesCategorizeRoute
   RecipesImportRoute: typeof RecipesImportRoute
   RecipesNewRoute: typeof RecipesNewRoute
   ShareTokenRoute: typeof ShareTokenRoute
@@ -484,6 +510,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecipesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/recipes_/categories': {
+      id: '/recipes_/categories'
+      path: '/recipes/categories'
+      fullPath: '/recipes/categories'
+      preLoaderRoute: typeof RecipesCategoriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recipes_/categorize': {
+      id: '/recipes_/categorize'
+      path: '/recipes/categorize'
+      fullPath: '/recipes/categorize'
+      preLoaderRoute: typeof RecipesCategorizeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/recipes_/import': {
       id: '/recipes_/import'
       path: '/recipes/import'
@@ -535,6 +575,8 @@ const rootRouteChildren: RootRouteChildren = {
   MoreStoresRoute: MoreStoresRoute,
   PlanSuggestionsRoute: PlanSuggestionsRoute,
   RecipesIdRoute: RecipesIdRoute,
+  RecipesCategoriesRoute: RecipesCategoriesRoute,
+  RecipesCategorizeRoute: RecipesCategorizeRoute,
   RecipesImportRoute: RecipesImportRoute,
   RecipesNewRoute: RecipesNewRoute,
   ShareTokenRoute: ShareTokenRoute,

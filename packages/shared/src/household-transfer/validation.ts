@@ -32,6 +32,12 @@ export function validateHouseholdTransfer(
     if (value !== null && !sets.get(table)?.has(value))
       ctx.addIssue({ code: "custom", path, message: "dangling_reference" });
   };
+  for (const [index, record] of data.recipes.entries())
+    ref("recipeCategories", record.categoryId, [
+      "recipes",
+      index,
+      "categoryId",
+    ]);
   for (const [index, record] of data.recipeIngredients.entries()) {
     ref("recipes", record.recipeId, ["recipeIngredients", index, "recipeId"]);
     ref("ingredients", record.ingredientId, [

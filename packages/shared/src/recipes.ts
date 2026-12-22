@@ -45,6 +45,7 @@ export const recipeInputSchema = z
       .max(2000)
       .nullable()
       .default(null),
+    categoryId: z.uuid().nullable().default(null),
     tags: z
       .array(z.string().trim().min(1).max(40))
       .max(20)

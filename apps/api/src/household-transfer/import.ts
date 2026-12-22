@@ -17,6 +17,7 @@ import type { HouseholdImportResult, HouseholdTransfer } from "@yumi/shared";
 import { eq, max } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { db } from "../db";
+import { categoryResolver } from "../recipe-categories";
 import { lockQueue } from "../routes/queue";
 import { resolveTransferCatalog } from "./import-catalog";
 import { readTransferImages } from "./import-images";
@@ -79,11 +80,20 @@ export async function importHousehold(
         categoryId: categoryId(categoryKey),
       });
     }
+    // Categories merge into the household's own: default key or name match.
+    const resolveCategory = await categoryResolver(tx, householdId);
+    const categoryIds = new Map<string, string | null>();
+    for (const record of archive.recipeCategories)
+      categoryIds.set(record.id, await resolveCategory(record));
     for (const record of archive.recipes)
       await tx.insert(recipe).values({
         ...dates(record),
         id: mapped("recipes", record.id),
         householdId,
+        categoryId:
+          record.categoryId === null
+            ? null
+            : (categoryIds.get(record.categoryId) ?? null),
         imageKey: imageIds.get(record.id) ?? null,
       });
     for (const record of archive.recipeIngredients)

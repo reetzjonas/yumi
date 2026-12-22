@@ -18,6 +18,7 @@ import { type HouseholdEnv, requireAuth, requireHousehold } from "../context";
 import { db } from "../db";
 import { parseIngredientLines } from "../ingredient-parsing";
 import { suggestIngredient } from "../ingredient-suggestions";
+import { matchImportCategory } from "../recipe-categories";
 import {
   importRecipe,
   type RecipeImportDraft,
@@ -71,8 +72,15 @@ export async function importRecipeDraft(
     if (error instanceof RecipeImportError) throw apiError(error.code);
     throw error;
   }
+  const category = await matchImportCategory(
+    householdId,
+    imported.categoryHints,
+  );
   return {
-    draft: await linkDraftIngredients(householdId, imported.draft, client),
+    draft: {
+      ...(await linkDraftIngredients(householdId, imported.draft, client)),
+      categoryId: category?.id ?? null,
+    },
     method: imported.method,
     image: imported.image && {
       mimeType: imported.image.mimeType,
@@ -264,6 +272,7 @@ export const recipeImport = new Hono<HouseholdEnv>()
       optimize: ai.capability("recipe-optimize").available,
       generate: ai.capability("recipe-generate").available,
       ingredientSuggest: ai.capability("ingredient-create").available,
+      categorize: ai.capability("recipe-categorize").available,
     }),
   )
   .post(

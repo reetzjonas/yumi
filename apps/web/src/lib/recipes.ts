@@ -1,3 +1,4 @@
+import { queryOptions } from "@tanstack/react-query";
 import {
   humanizeQuantity,
   recipeInputSchema,
@@ -6,7 +7,7 @@ import {
   type Unit,
 } from "@yumi/shared";
 import type { InferRequestType, InferResponseType } from "hono/client";
-import type { api } from "@/lib/api";
+import { api } from "@/lib/api";
 import { ensureOk } from "@/lib/api-error";
 import { formatDate, formatNumber, getLocale, type Locale } from "@/lib/i18n";
 import { m } from "@/paraglide/messages";
@@ -26,6 +27,34 @@ export type ParsedLine = InferResponseType<
   typeof api.ingredients.parse.$post,
   200
 >[number];
+
+export const recipeListOptions = (
+  householdId: string | null | undefined,
+  q: string,
+  tag: string,
+  mode: RecipeSuggestion | "",
+) =>
+  queryOptions({
+    queryKey: ["recipes", householdId, "list", q, tag, mode],
+    queryFn: async () =>
+      (
+        await ensureOk(
+          await api.recipes.$get({
+            query: { q, tag, suggestion: mode || undefined },
+          }),
+        )
+      ).json(),
+  });
+
+export const recipeCapabilitiesOptions = (
+  householdId: string | null | undefined,
+) =>
+  queryOptions({
+    queryKey: ["recipe-import-capabilities", householdId],
+    enabled: Boolean(householdId),
+    queryFn: async () =>
+      (await ensureOk(await api.recipes.import.capabilities.$get())).json(),
+  });
 
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/gif";

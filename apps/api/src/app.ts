@@ -15,6 +15,7 @@ import { pantry } from "./routes/pantry";
 import { push } from "./routes/push";
 import { queue } from "./routes/queue";
 import { queueShopping } from "./routes/queue-shopping";
+import { recipeCategories } from "./routes/recipe-categories";
 import { recipeImport } from "./routes/recipe-import";
 import { publicRecipes, recipeShares } from "./routes/recipe-sharing";
 import { recipes } from "./routes/recipes";
@@ -33,6 +34,7 @@ const api = new Hono<AppEnv>()
   .route("/household/invites", householdInvites)
   .route("/invites", invites)
   .route("/ingredients", ingredients)
+  .route("/recipe-categories", recipeCategories)
   .route("/recipes", recipeImport)
   .route("/recipes", recipes)
   .route("/recipes", recipeShares)

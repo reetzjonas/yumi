@@ -1,4 +1,5 @@
 import { Field } from "@/components/auth-layout";
+import { categoryName, useRecipeCategories } from "@/lib/recipe-categories";
 import type { RecipeDetail } from "@/lib/recipes";
 import { m } from "@/paraglide/messages";
 
@@ -14,8 +15,10 @@ export function RecipeFields({
     | "cookMinutes"
     | "sourceUrl"
     | "tags"
+    | "categoryId"
   >;
 }) {
+  const categories = useRecipeCategories();
   return (
     <>
       <Field
@@ -65,6 +68,28 @@ export function RecipeFields({
           step={1}
           defaultValue={recipe?.cookMinutes ?? ""}
         />
+      </div>
+      <div className="field">
+        <label htmlFor="categoryId">{m["recipes.category"]()}</label>
+        {/* Remounts once the options exist, so the stored value is selected. */}
+        <select
+          key={categories.data ? "ready" : "loading"}
+          id="categoryId"
+          name="categoryId"
+          defaultValue={recipe?.categoryId ?? ""}
+        >
+          <option value="">{m["recipes.category_none"]()}</option>
+          {categories.data
+            ?.filter(
+              (category) =>
+                !category.hidden || category.id === recipe?.categoryId,
+            )
+            .map((category) => (
+              <option key={category.id} value={category.id}>
+                {categoryName(category)}
+              </option>
+            ))}
+        </select>
       </div>
       <Field
         id="tags"

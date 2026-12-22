@@ -37,6 +37,7 @@ import { z } from "zod";
 import { visibleTo } from "../catalog";
 import { type HouseholdEnv, requireAuth, requireHousehold } from "../context";
 import { db } from "../db";
+import { assertCategoriesOwned } from "../recipe-categories";
 import { recipeIcon, recipeInsights } from "../recipe-insights";
 import { optimizeRecipe } from "../recipe-optimize";
 
@@ -48,6 +49,7 @@ const ID = "/:id";
 const summaryColumns = {
   id: recipe.id,
   title: recipe.title,
+  categoryId: recipe.categoryId,
   tags: recipe.tags,
   servings: recipe.servings,
   prepMinutes: recipe.prepMinutes,
@@ -202,6 +204,7 @@ async function loadRecipe(householdId: string, id: string, userId: string) {
     prepMinutes: row.prepMinutes,
     cookMinutes: row.cookMinutes,
     sourceUrl: row.sourceUrl,
+    categoryId: row.categoryId,
     tags: row.tags,
     imageKey: row.imageKey,
     icon: row.icon,
@@ -397,6 +400,7 @@ export const recipes = new Hono<HouseholdEnv>()
     const householdId = c.get("householdId");
     const input = c.req.valid("json");
     const catalog = await loadVisibleIngredients(householdId, input);
+    await assertCategoriesOwned(householdId, [input.categoryId]);
     const id = await db.transaction(async (tx) => {
       const [row] = await tx
         .insert(recipe)
@@ -417,6 +421,7 @@ export const recipes = new Hono<HouseholdEnv>()
     const id = z.uuid().parse(c.req.param("id"));
     const input = c.req.valid("json");
     const catalog = await loadVisibleIngredients(householdId, input);
+    await assertCategoriesOwned(householdId, [input.categoryId]);
     await db.transaction(async (tx) => {
       const updated = await tx
         .update(recipe)
