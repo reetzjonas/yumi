@@ -340,8 +340,8 @@ function Recipe() {
                   {recipe.nutrition && (
                     <RecipeNutrition
                       key={`${recipe.id}-nutrition`}
+                      recipe={recipe}
                       nutrition={recipe.nutrition}
-                      servings={recipe.servings}
                     />
                   )}
                 </section>

@@ -13,16 +13,20 @@ export type OptimizedDraft = InferResponseType<
   200
 >["draft"];
 
-export function useRecipeOptimizeAvailable(
-  householdId: string | null | undefined,
-) {
-  const capabilities = useQuery({
+/** Which AI features the server has configured; undefined while loading. */
+export function useAiCapabilities(householdId: string | null | undefined) {
+  return useQuery({
     queryKey: ["recipe-import-capabilities", householdId],
     enabled: Boolean(householdId),
     queryFn: async () =>
       (await ensureOk(await api.recipes.import.capabilities.$get())).json(),
-  });
-  return capabilities.data?.optimize ?? false;
+  }).data;
+}
+
+export function useRecipeOptimizeAvailable(
+  householdId: string | null | undefined,
+) {
+  return useAiCapabilities(householdId)?.optimize ?? false;
 }
 
 export function RecipeOptimize({

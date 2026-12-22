@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { convertQuantity, type Unit, unitSchema } from "./units";
+import { convertQuantity, type Unit, unitDimension, unitSchema } from "./units";
 
 const grams = z.number().finite().min(0).max(100);
 
@@ -62,17 +62,25 @@ export type RecipeNutritionLine = {
   readonly excludeFromNutrition?: boolean;
 };
 
+/** Why a line is missing from the sum. */
+export type NutritionGap = "quantity" | "unlinked" | "nutrition" | "conversion";
+
+/** How one recipe line feeds the sum; `weightG` covers the whole recipe. */
+export type NutritionLineStatus =
+  | { readonly status: "counted"; readonly weightG: number }
+  | { readonly status: "missing"; readonly reason: NutritionGap }
+  | { readonly status: "ignored" };
+
 export type RecipeNutrition = {
-  readonly perServing: NutritionValues;
+  /** Null while no line counts. */
+  readonly perServing: NutritionValues | null;
   /** Raw weight of the counted lines per serving, for values per 100 g. */
   readonly weightPerServingG: number;
   readonly includedIngredients: number;
   readonly totalIngredients: number;
   readonly ignoredIngredients: number;
-  readonly excludedIngredients: readonly {
-    readonly position: number;
-    readonly reason: "quantity" | "nutrition" | "conversion";
-  }[];
+  /** One status per recipe line, in line order. */
+  readonly lines: readonly NutritionLineStatus[];
 };
 
 /** A pinch weighs about the same for every fine seasoning. */
@@ -106,11 +114,72 @@ export function ingredientWeightG(
   return null;
 }
 
-/** Base quantities cover the whole recipe; servings must be positive. */
+/**
+ * The ingredient field that makes one `unit` weigh `grams` for
+ * {@link ingredientWeightG}; empty for mass units and pinch, which need none.
+ * A pack size goes in front of the existing ones, because the first with a
+ * weight wins.
+ */
+export function weightFactorForUnit(
+  unit: Unit,
+  grams: number,
+): {
+  densityGPerMl?: number;
+  pieceWeightG?: number;
+  packSize?: { quantity: number; unit: "g" };
+} {
+  const ml = convertQuantity(1, unit, "ml");
+  const dimension = unitDimension(unit);
+  switch (dimension) {
+    case "volume":
+      return ml === null ? {} : { densityGPerMl: grams / ml };
+    case "count":
+      return { pieceWeightG: grams };
+    case "bunch":
+    case "can":
+    case "pack":
+      return { packSize: { quantity: grams, unit: "g" } };
+    case "mass":
+    case "pinch":
+      return {};
+    default:
+      return dimension satisfies never;
+  }
+}
+
+type LineResult =
+  | Exclude<NutritionLineStatus, { status: "counted" }>
+  | {
+      readonly status: "counted";
+      readonly weightG: number;
+      readonly profile: NutritionValues;
+    };
+
+function lineStatus(line: RecipeNutritionLine): LineResult {
+  if (line.excludeFromNutrition) return { status: "ignored" };
+  if (line.quantity === null) return { status: "missing", reason: "quantity" };
+  const ingredient = line.ingredient;
+  if (ingredient === null) return { status: "missing", reason: "unlinked" };
+  const profile = ingredient.nutritionPer100g;
+  if (profile === null) return { status: "missing", reason: "nutrition" };
+  const weightG = ingredientWeightG(
+    line.quantity,
+    line.unit ?? "pcs",
+    ingredient,
+  );
+  if (weightG === null) return { status: "missing", reason: "conversion" };
+  return { status: "counted", weightG, profile };
+}
+
+/**
+ * Base quantities cover the whole recipe; servings must be positive.
+ * Null only for a recipe without ingredient lines.
+ */
 export function calculateRecipeNutrition(
   lines: readonly RecipeNutritionLine[],
   servings: number,
 ): RecipeNutrition | null {
+  if (lines.length === 0) return null;
   // Mutable accumulator; a zero profile here never supplies missing nutrition.
   const perServing = {
     energyKcal: 0,
@@ -121,52 +190,41 @@ export function calculateRecipeNutrition(
     fiberG: 0,
     saltG: 0,
   };
-  const excludedIngredients: {
-    position: number;
-    reason: "quantity" | "nutrition" | "conversion";
-  }[] = [];
+  const statuses: NutritionLineStatus[] = [];
   let includedIngredients = 0;
   let ignoredIngredients = 0;
   let weightG = 0;
 
-  for (const [position, line] of lines.entries()) {
-    if (line.excludeFromNutrition) {
-      ignoredIngredients += 1;
-      continue;
+  for (const line of lines) {
+    const result = lineStatus(line);
+    switch (result.status) {
+      case "ignored":
+        ignoredIngredients += 1;
+        statuses.push(result);
+        break;
+      case "missing":
+        statuses.push(result);
+        break;
+      case "counted":
+        for (const nutrient of nutrientKeys) {
+          perServing[nutrient] +=
+            (result.profile[nutrient] * result.weightG) / 100 / servings;
+        }
+        weightG += result.weightG;
+        includedIngredients += 1;
+        statuses.push({ status: "counted", weightG: result.weightG });
+        break;
+      default:
+        result satisfies never;
     }
-    if (line.quantity === null) {
-      excludedIngredients.push({ position, reason: "quantity" });
-      continue;
-    }
-    const ingredient = line.ingredient;
-    if (ingredient === null || ingredient.nutritionPer100g === null) {
-      excludedIngredients.push({ position, reason: "nutrition" });
-      continue;
-    }
-    const weight = ingredientWeightG(
-      line.quantity,
-      line.unit ?? "pcs",
-      ingredient,
-    );
-    if (weight === null) {
-      excludedIngredients.push({ position, reason: "conversion" });
-      continue;
-    }
-    const profile = ingredient.nutritionPer100g;
-    for (const nutrient of nutrientKeys) {
-      perServing[nutrient] += (profile[nutrient] * weight) / 100 / servings;
-    }
-    weightG += weight;
-    includedIngredients += 1;
   }
 
-  if (includedIngredients === 0) return null;
   return {
-    perServing,
+    perServing: includedIngredients > 0 ? perServing : null,
     weightPerServingG: weightG / servings,
     includedIngredients,
     totalIngredients: lines.length - ignoredIngredients,
     ignoredIngredients,
-    excludedIngredients,
+    lines: statuses,
   };
 }

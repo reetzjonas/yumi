@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nutritionValuesSchema } from "./nutrition";
+import { type NutritionValues, nutritionValuesSchema } from "./nutrition";
 import { pictogramKeySchema } from "./pictograms";
 import { unitSchema } from "./units";
 
@@ -34,6 +34,35 @@ export const ingredientInputSchema = z
   }));
 
 export type IngredientInput = z.input<typeof ingredientInputSchema>;
+
+/** The fields an ingredient proposal may complete. */
+type IngredientGaps<U extends string, I extends string> = {
+  readonly categoryId: string | null;
+  readonly defaultUnit: U | null;
+  readonly densityGPerMl: number | null;
+  readonly pieceWeightG: number | null;
+  readonly nutritionPer100g: NutritionValues | null;
+  readonly packSizes: { quantity: number; unit: U }[];
+  readonly icon?: I | null;
+};
+
+/** Fills only what the ingredient leaves open; values the household set stay. */
+export function fillIngredientGaps<U extends string, I extends string>(
+  current: IngredientGaps<U, I>,
+  proposal: IngredientGaps<U, I>,
+) {
+  return {
+    categoryId: current.categoryId ?? proposal.categoryId,
+    defaultUnit: current.defaultUnit ?? proposal.defaultUnit,
+    densityGPerMl: current.densityGPerMl ?? proposal.densityGPerMl,
+    pieceWeightG: current.pieceWeightG ?? proposal.pieceWeightG,
+    nutritionPer100g: current.nutritionPer100g ?? proposal.nutritionPer100g,
+    packSizes: current.packSizes.length
+      ? current.packSizes
+      : proposal.packSizes,
+    icon: current.icon ?? proposal.icon ?? null,
+  };
+}
 
 export const ingredientSearchSchema = z.object({
   q: z.string().trim().min(1).max(100),

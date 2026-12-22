@@ -3,6 +3,7 @@ import {
   ingredientInputSchema,
   ingredientSearchSchema,
   parseLinesSchema,
+  unitSchema,
 } from "@yumi/shared";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -76,9 +77,18 @@ export const ingredients = new Hono<HouseholdEnv>()
   .post(
     "/suggest",
     validator("json", (value) =>
-      z.object({ name: z.string().trim().min(1).max(100) }).parse(value),
+      z
+        .object({
+          name: z.string().trim().min(1).max(100),
+          /** The unit a recipe measures it in, so the proposal can weigh it. */
+          unit: unitSchema.nullable().default(null),
+        })
+        .parse(value),
     ),
-    async (c) => c.json(await suggestIngredient(c.req.valid("json").name)),
+    async (c) => {
+      const { name, unit } = c.req.valid("json");
+      return c.json(await suggestIngredient(name, undefined, unit));
+    },
   )
   .get("/:id{[0-9a-f-]{36}}", async (c) => {
     const [row] = await db

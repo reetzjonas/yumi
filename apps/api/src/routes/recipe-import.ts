@@ -1,5 +1,6 @@
 import { ingredient, ingredientCategory } from "@yumi/db/schema";
 import {
+  fillIngredientGaps,
   ingredientWeightG,
   PHOTO_IMPORT_MAX_BYTES,
   PHOTO_IMPORT_MAX_COUNT,
@@ -137,7 +138,6 @@ function isIncomplete(householdId: string, line: ParsedImportLine) {
   );
 }
 
-/** Fills only what the ingredient leaves open; values the household set stay. */
 async function completeIngredient(
   row: NonNullable<ParsedImportLine["ingredient"]>,
   suggestion: Suggestion,
@@ -148,16 +148,10 @@ async function completeIngredient(
   const [updated] = await db
     .update(ingredient)
     .set({
-      nutritionPer100g: row.nutritionPer100g ?? draft.nutritionPer100g,
+      ...fillIngredientGaps(row, draft),
       nutritionSource: fillNutrition
         ? suggestion.nutritionSource
         : row.nutritionSource,
-      densityGPerMl: row.densityGPerMl ?? draft.densityGPerMl,
-      pieceWeightG: row.pieceWeightG ?? draft.pieceWeightG,
-      packSizes: row.packSizes.length ? row.packSizes : draft.packSizes,
-      categoryId: row.categoryId ?? draft.categoryId,
-      defaultUnit: row.defaultUnit ?? draft.defaultUnit,
-      icon: row.icon ?? draft.icon ?? null,
     })
     .where(eq(ingredient.id, row.id))
     .returning({ categoryId: ingredient.categoryId });
@@ -269,6 +263,7 @@ export const recipeImport = new Hono<HouseholdEnv>()
       photos: ai.capability("recipe-import").available,
       optimize: ai.capability("recipe-optimize").available,
       generate: ai.capability("recipe-generate").available,
+      ingredientSuggest: ai.capability("ingredient-create").available,
     }),
   )
   .post(

@@ -29,6 +29,15 @@ A plausible estimate beats a gap, as long as it is marked.
 - Ingredients the import creates must carry a nutrition estimate and the factor their recipe line
   needs; incomplete household ingredients are completed when a later import links them.
 
+- The nutrition panel lists every line as counted (with its grams) or not counted with a reason
+  (no amount, not linked, no nutrition data, unit not convertible; manually excluded lines are
+  marked). Gaps are fixed from that list: nutrition per 100 g, a gram weight for the line's unit
+  (stored as density, piece weight or pack size), or a link to an ingredient; AI proposes values
+  that the user confirms. Global catalog entries are read-only for households, so a fix on one
+  creates the household's own copy and re-links the line to it; a household ingredient is edited
+  in place and the values apply to every recipe using it. Name matching prefers a household copy
+  over the catalog original, so later imports pick it up.
+
 ## Consequences
 
 - Nutrition figures are orientation values, not label data; the recipe view already says so.
