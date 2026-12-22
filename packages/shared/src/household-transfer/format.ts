@@ -53,6 +53,16 @@ export const householdTransferDataSchema = z.strictObject({
       }),
     ]),
   ),
+  // Absent in archives written before recipe categories existed.
+  recipeCategories: rows(
+    row.extend({
+      key: key.nullable(),
+      name: text.nullable(),
+      icon: text.nullable(),
+      position: integer,
+      hidden: z.boolean(),
+    }),
+  ).default([]),
   recipes: rows(
     row.extend({
       title: text,
@@ -68,6 +78,7 @@ export const householdTransferDataSchema = z.strictObject({
         .nullable(),
       language: text.nullable(),
       tags: z.array(text).max(100),
+      categoryId: id.nullable().default(null),
     }),
   ),
   images: rows(

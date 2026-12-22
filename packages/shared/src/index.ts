@@ -8,6 +8,7 @@ export * from "./nutrition";
 export * from "./photo-import";
 export * from "./pictograms";
 export * from "./planning";
+export * from "./recipe-categories";
 export * from "./recipes";
 export * from "./recurring";
 export * from "./servings";

@@ -9,6 +9,7 @@ import { RecipeEditor } from "@/components/recipes/recipe-editor";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { ApiError, ensureOk, errorMessage } from "@/lib/api-error";
+import { recipeCapabilitiesOptions } from "@/lib/recipes";
 import { useMe } from "@/lib/session";
 import { shareTargetSearch } from "@/lib/share-target";
 import { m } from "@/paraglide/messages";
@@ -38,12 +39,7 @@ function ImportRecipe({ sharedUrl }: { sharedUrl?: string }) {
   const [photos, setPhotos] = useState<{ id: string; file: File }[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const reviewRef = useRef<HTMLElement>(null);
-  const capabilities = useQuery({
-    queryKey: ["recipe-import-capabilities", householdId],
-    enabled: Boolean(householdId),
-    queryFn: async () =>
-      (await ensureOk(await api.recipes.import.capabilities.$get())).json(),
-  });
+  const capabilities = useQuery(recipeCapabilitiesOptions(householdId));
   const load = useMutation({
     mutationFn: async (
       input:

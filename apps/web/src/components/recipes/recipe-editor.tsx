@@ -124,6 +124,7 @@ export function RecipeEditor({
       prepMinutes: minutes("prepMinutes"),
       cookMinutes: minutes("cookMinutes"),
       sourceUrl: text("sourceUrl") || null,
+      categoryId: text("categoryId") || null,
       tags: text("tags")
         .split(",")
         .map((tag) => tag.trim())

@@ -20,6 +20,16 @@ export interface ExtractedRecipe {
   sourceUrl: string;
   /** Not fetched until it has passed the same URL/DNS/redirect policy. */
   imageUrl: string | null;
+  /** schema.org recipeCategory, then keywords, in priority order. */
+  categoryHints: string[];
+}
+
+/** schema.org lists (recipeCategory, keywords) are arrays or comma-separated text. */
+function commaList(value: unknown): string[] {
+  return values(value)
+    .flatMap((entry) => text(entry).split(","))
+    .map((entry) => entry.trim())
+    .filter(Boolean);
 }
 
 function object(value: unknown): Data | null {
@@ -182,6 +192,7 @@ function mapRecipe(
       optional: parsed.optional,
     };
   });
+  const keywords = commaList(data.keywords);
   const parsed = recipeInputSchema.safeParse({
     title,
     description: text(data.description) || null,
@@ -191,7 +202,7 @@ function mapRecipe(
     sourceUrl,
     ingredients,
     steps: instructions(data.recipeInstructions),
-    tags: [],
+    tags: keywords.filter((tag) => tag.length <= 40).slice(0, 20),
   });
   return parsed.success
     ? {
@@ -199,6 +210,7 @@ function mapRecipe(
         method,
         sourceUrl,
         imageUrl: image(data.image, sourceUrl, ids),
+        categoryHints: [...commaList(data.recipeCategory), ...keywords],
       }
     : null;
 }

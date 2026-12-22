@@ -6,6 +6,7 @@ import { HTTPException } from "hono/http-exception";
 import { createAi } from "./ai";
 import { aiServer, completion } from "./ai/test-server";
 import { db } from "./db";
+import { householdCategories } from "./recipe-categories";
 import type { RecipeHttpTransport } from "./recipe-import/transport";
 import { importRecipeDraft } from "./routes/recipe-import";
 import {
@@ -40,6 +41,15 @@ const spicePage = `<html><head><script type="application/ld+json">${JSON.stringi
     recipeInstructions: [{ "@type": "HowToStep", text: "Würzen." }],
   },
 )}</script></head><body></body></html>`;
+const categoryPage = (category: string) =>
+  `<html><head><script type="application/ld+json">${JSON.stringify({
+    "@type": "Recipe",
+    name: "Kürbissuppe",
+    recipeCategory: category,
+    keywords: "Herbst, Kürbis",
+    recipeIngredient: ["1 Kürbis"],
+    recipeInstructions: [{ "@type": "HowToStep", text: "Kochen." }],
+  })}</script></head><body></body></html>`;
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBmkAAAAASUVORK5CYII=",
   "base64",
@@ -105,6 +115,30 @@ test("an import returns an unsaved draft with catalog links and the image", asyn
     mimeType: "image/png",
     dataBase64: png.toString("base64"),
   });
+});
+
+test("an import files the recipe under the matching category and keeps keywords as tags", async () => {
+  const id = await householdId();
+  const soups = (await householdCategories(db, id)).find(
+    (category) => category.key === "soups",
+  );
+
+  const matched = await importRecipeDraft(
+    id,
+    "https://example.org/kuerbissuppe",
+    transportFor(categoryPage("Hauptspeise, Suppe")),
+  );
+  const unknown = await importRecipeDraft(
+    id,
+    "https://example.org/kuerbissuppe",
+    transportFor(categoryPage("Hauptgericht")),
+  );
+
+  expect(matched.draft).toMatchObject({
+    categoryId: soups?.id,
+    tags: ["Herbst", "Kürbis"],
+  });
+  expect(unknown.draft.categoryId).toBeNull();
 });
 
 test("an import uses AI suggestions for newly created ingredients", async () => {

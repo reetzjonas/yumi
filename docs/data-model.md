@@ -49,6 +49,7 @@ capabilities are excluded. See [household transfer](data-transfer.md).
 
 ## Recipes
 
+- `recipe_category`: household_id, key (default set, null for custom), name (null = translated default), icon, position, hidden (ADR 0019). `recipe.category_id` references it (optional, set null on delete).
 - `recipe`: title, description, cooking_notes (household note for the next time), servings, prep_min, cook_min, source_url, image, language, tags[].
 - `recipe_ingredient`: recipe_id, section, position, ingredient_id?, raw_text, quantity?, unit?, note, optional, exclude_from_nutrition (boolean, default false; keeps the line out of nutrition coverage, e.g. seasoning to taste).
 - `recipe_step`: recipe_id, position, text, ingredient refs (`recipe_ingredient.id` UUIDs), ingredient_refs_manual (boolean, default false), detected timers (jsonb).

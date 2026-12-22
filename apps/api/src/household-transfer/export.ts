@@ -6,6 +6,7 @@ import {
   mealQueueEntry,
   pantryItem,
   recipe,
+  recipeCategory,
   recipeImage,
   recipeIngredient,
   recipeStep,
@@ -30,6 +31,11 @@ export async function exportHousehold(
 ): Promise<HouseholdTransfer> {
   return db.transaction(
     async (tx) => {
+      const recipeCategories = await tx
+        .select()
+        .from(recipeCategory)
+        .where(eq(recipeCategory.householdId, householdId))
+        .limit(LIMIT);
       const recipes = await tx
         .select()
         .from(recipe)
@@ -174,6 +180,7 @@ export async function exportHousehold(
             categoryKey: categoryKey(categoryId),
           };
         }),
+        recipeCategories: recipeCategories.map(ownedData),
         recipes: recipes.map((record) => {
           const {
             imageKey: _imageKey,

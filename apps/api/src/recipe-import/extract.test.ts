@@ -39,6 +39,28 @@ describe("structured recipe extraction", () => {
     expect(recipeInputSchema.safeParse(result.draft).success).toBe(true);
   });
 
+  test("keywords become tags and, after recipeCategory, the category hints", () => {
+    const result = extractRecipe(
+      `<script type="application/ld+json">${JSON.stringify({
+        "@type": "Recipe",
+        name: "Curry",
+        recipeCategory: ["Hauptspeise", "Eintopf"],
+        keywords: "Herbst, schnell,  Kürbis",
+        recipeIngredient: ["1 Kürbis"],
+        recipeInstructions: ["Kochen."],
+      })}</script>`,
+      source,
+    );
+    expect(result.draft.tags).toEqual(["Herbst", "schnell", "Kürbis"]);
+    expect(result.categoryHints).toEqual([
+      "Hauptspeise",
+      "Eintopf",
+      "Herbst",
+      "schnell",
+      "Kürbis",
+    ]);
+  });
+
   test.each([
     [
       "an @id reference to an ImageObject in the graph",

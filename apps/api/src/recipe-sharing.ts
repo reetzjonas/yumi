@@ -1,6 +1,7 @@
 import {
   ingredient,
   recipe,
+  recipeCategory,
   recipeImage,
   recipeIngredient,
   recipeStep,
@@ -9,6 +10,7 @@ import {
 import { and, asc, eq, gt, isNull, or } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { db } from "./db";
+import { categoryResolver } from "./recipe-categories";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -87,6 +89,17 @@ export async function copySharedRecipe(
       .from(recipeImage)
       .where(eq(recipeImage.recipeId, source.id));
     const imageId = image ? crypto.randomUUID() : null;
+    const [category] = source.categoryId
+      ? await tx
+          .select({
+            key: recipeCategory.key,
+            name: recipeCategory.name,
+            icon: recipeCategory.icon,
+          })
+          .from(recipeCategory)
+          .where(eq(recipeCategory.id, source.categoryId))
+      : [];
+    const resolveCategory = await categoryResolver(tx, destination.householdId);
     await tx.insert(recipe).values({
       id: recipeId,
       householdId: destination.householdId,
@@ -99,6 +112,7 @@ export async function copySharedRecipe(
       sourceUrl: source.sourceUrl,
       language: source.language,
       tags: source.tags,
+      categoryId: category ? await resolveCategory(category) : null,
       imageKey: imageId,
     });
     const lines = await tx

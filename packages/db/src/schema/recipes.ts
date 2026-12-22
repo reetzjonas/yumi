@@ -10,11 +10,31 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { ingredient } from "./catalog";
 import { bytea, householdId, id, timestamps } from "./common";
+
+/**
+ * A household's dish types (ADR 0019). Default categories carry the key of
+ * the curated set and no name until the household renames them.
+ */
+export const recipeCategory = pgTable(
+  "recipe_category",
+  {
+    id: id(),
+    householdId: householdId(),
+    key: text(),
+    name: text(),
+    icon: text(),
+    position: integer().notNull().default(0),
+    hidden: boolean().notNull().default(false),
+    ...timestamps,
+  },
+  (t) => [unique("recipe_category_household_key").on(t.householdId, t.key)],
+);
 
 export const recipe = pgTable(
   "recipe",
@@ -32,10 +52,16 @@ export const recipe = pgTable(
     imageKey: text(),
     language: text(),
     tags: text().array().notNull().default(sql`'{}'::text[]`),
+    categoryId: uuid().references(() => recipeCategory.id, {
+      onDelete: "set null",
+    }),
     createdBy: text().references(() => user.id, { onDelete: "set null" }),
     ...timestamps,
   },
-  (t) => [index("recipe_household_idx").on(t.householdId)],
+  (t) => [
+    index("recipe_household_idx").on(t.householdId),
+    index("recipe_category_idx").on(t.categoryId),
+  ],
 );
 
 /** Resized WebP variants of a recipe's photo, stored in PostgreSQL (ADR 0011). */
