@@ -1,6 +1,7 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import {
   humanizeQuantity,
+  type RecipeSort,
   recipeInputSchema,
   scaleRecipeQuantity,
   shoppingDisplayQuantity,
@@ -10,6 +11,7 @@ import type { InferRequestType, InferResponseType } from "hono/client";
 import { api } from "@/lib/api";
 import { ensureOk } from "@/lib/api-error";
 import { formatDate, formatNumber, getLocale, type Locale } from "@/lib/i18n";
+import { useMe } from "@/lib/session";
 import { m } from "@/paraglide/messages";
 
 export type RecipeDetail = InferResponseType<
@@ -28,23 +30,54 @@ export type ParsedLine = InferResponseType<
   200
 >[number];
 
+export type RecipeFilters = {
+  readonly tags: readonly string[];
+  readonly maxMinutes: number | null;
+  readonly minRating: number | null;
+  readonly sort: RecipeSort;
+};
+
+export const noRecipeFilters: RecipeFilters = {
+  tags: [],
+  maxMinutes: null,
+  minRating: null,
+  sort: "recent",
+};
+
 export const recipeListOptions = (
   householdId: string | null | undefined,
   q: string,
-  tag: string,
+  filters: RecipeFilters,
   mode: RecipeSuggestion | "",
 ) =>
   queryOptions({
-    queryKey: ["recipes", householdId, "list", q, tag, mode],
+    queryKey: ["recipes", householdId, "list", q, filters, mode],
     queryFn: async () =>
       (
         await ensureOk(
           await api.recipes.$get({
-            query: { q, tag, suggestion: mode || undefined },
+            query: {
+              q,
+              tag: [...filters.tags],
+              maxMinutes: filters.maxMinutes ?? undefined,
+              minRating: filters.minRating ?? undefined,
+              sort: filters.sort === "recent" ? undefined : filters.sort,
+              suggestion: mode || undefined,
+            },
           }),
         )
       ).json(),
   });
+
+/** Household tags with recipe counts; invalidated with every ["recipes"] key. */
+export function useRecipeTags() {
+  const householdId = useMe()?.activeHouseholdId;
+  return useQuery({
+    queryKey: ["recipes", householdId, "tags"],
+    enabled: Boolean(householdId),
+    queryFn: async () => (await ensureOk(await api.recipes.tags.$get())).json(),
+  });
+}
 
 export const recipeCapabilitiesOptions = (
   householdId: string | null | undefined,
@@ -293,8 +326,4 @@ export async function deleteRecipeImage(id: string) {
 
 export const recipeKeys = {
   all: ["recipes"] as const,
-  list: (q: string, tag: string | undefined) =>
-    ["recipes", "list", { q, tag }] as const,
-  tags: ["recipes", "tags"] as const,
-  detail: (id: string) => ["recipes", "detail", id] as const,
 };

@@ -195,6 +195,47 @@ describe("recipe insights", () => {
     expect(await ids("?suggestion=neglected&tag=meal&q=old")).toEqual([old.id]);
   });
 
+  test("filters require every label, a known total time and my rating, and sort on request", async () => {
+    const c = await householdMember("insights-filters");
+    const me = await identity(c);
+    const quick = await createRecipe(c, {
+      title: "Quick veggie",
+      tags: ["vegetarisch", "schnell"],
+      prepMinutes: 5,
+      cookMinutes: 10,
+    });
+    const slow = await createRecipe(c, {
+      title: "A slow veggie",
+      tags: ["vegetarisch"],
+      prepMinutes: 30,
+      cookMinutes: 60,
+    });
+    const untimed = await createRecipe(c, {
+      title: "Untimed",
+      tags: ["schnell"],
+    });
+    await db.insert(cookLog).values({
+      householdId: me.activeHouseholdId,
+      recipeId: slow.id,
+      userId: me.user.id,
+      cookedAt: new Date("2026-01-01T10:00:00Z"),
+    });
+    expect((await rate(c, quick.id, 3)).status).toBe(200);
+    expect((await rate(c, slow.id, 5)).status).toBe(200);
+    const ids = async (query: string) =>
+      (await list(c, query)).map((item) => item.id);
+
+    expect(await ids("?tag=vegetarisch&tag=schnell")).toEqual([quick.id]);
+    expect(await ids("?tag=vegetarisch&maxMinutes=30")).toEqual([quick.id]);
+    expect(await ids("?minRating=4")).toEqual([slow.id]);
+    expect(await ids("?sort=rating")).toEqual([slow.id, quick.id, untimed.id]);
+    expect(await ids("?sort=cooked")).toEqual([slow.id, quick.id, untimed.id]);
+    expect(await ids("?sort=time")).toEqual([quick.id, slow.id, untimed.id]);
+    expect(await ids("?sort=title")).toEqual([slow.id, quick.id, untimed.id]);
+    expect(await ids("?suggestion=quick&sort=title")).toEqual([quick.id]);
+    expect((await c.request("/api/recipes?sort=random")).status).toBe(400);
+  });
+
   test("last cooked and history use this household only and show its cooking actors", async () => {
     const owner = await householdMember("insights-history");
     const guest = await signUp("insights-cook-guest");

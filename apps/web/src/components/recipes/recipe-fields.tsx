@@ -1,4 +1,5 @@
 import { Field } from "@/components/auth-layout";
+import { RecipeTagInput } from "@/components/recipes/recipe-tag-input";
 import { categoryName, useRecipeCategories } from "@/lib/recipe-categories";
 import type { RecipeDetail } from "@/lib/recipes";
 import { m } from "@/paraglide/messages";
@@ -91,11 +92,7 @@ export function RecipeFields({
             ))}
         </select>
       </div>
-      <Field
-        id="tags"
-        label={m["recipes.tags"]()}
-        defaultValue={recipe?.tags.join(", ") ?? ""}
-      />
+      <RecipeTagInput defaultTags={recipe?.tags ?? []} />
       <Field
         id="sourceUrl"
         label={m["recipes.source_url"]()}

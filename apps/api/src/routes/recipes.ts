@@ -15,6 +15,8 @@ import {
   recipeCookedInputSchema,
   recipeInputSchema,
   recipeListQuerySchema,
+  recipeTagDeleteSchema,
+  recipeTagRenameSchema,
   unitSchema,
 } from "@yumi/shared";
 import {
@@ -49,6 +51,12 @@ import {
 } from "../recipe-image";
 import { recipeIcon, recipeInsights } from "../recipe-insights";
 import { optimizeRecipe } from "../recipe-optimize";
+import {
+  deleteTag,
+  householdTags,
+  renameTag,
+  withHouseholdSpelling,
+} from "../recipe-tags";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type ParsedRecipe = z.output<typeof recipeInputSchema>;
@@ -139,6 +147,13 @@ async function insertChildren(
       })),
     );
   }
+}
+
+async function withHouseholdTags(householdId: string, input: ParsedRecipe) {
+  return {
+    ...input,
+    tags: await withHouseholdSpelling(householdId, input.tags),
+  };
 }
 
 function recipeFields({ ingredients: _i, steps: _s, ...fields }: ParsedRecipe) {
@@ -345,7 +360,8 @@ export const recipes = new Hono<HouseholdEnv>()
         .parse(value),
     ),
     async (c) => {
-      const { q, tag, suggestion } = c.req.valid("query");
+      const { q, tag, maxMinutes, minRating, sort, suggestion } =
+        c.req.valid("query");
       const householdId = c.get("householdId");
       const insights = recipeInsights(householdId, c.get("user").id);
       const knownTotal = sql<number>`${recipe.prepMinutes} + ${recipe.cookMinutes}`;
@@ -370,19 +386,27 @@ export const recipes = new Hono<HouseholdEnv>()
                   )`,
                 )
               : undefined,
-            tag ? arrayContains(recipe.tags, [tag]) : undefined,
+            tag ? arrayContains(recipe.tags, tag) : undefined,
+            maxMinutes ? sql`${knownTotal} <= ${maxMinutes}` : undefined,
+            minRating ? gte(insights.myRating, minRating) : undefined,
             suggestion === "favorites" ? gte(insights.myRating, 4) : undefined,
             suggestion === "quick" ? sql`${knownTotal} <= 30` : undefined,
           ),
         )
         .orderBy(
-          ...(suggestion === "neglected"
-            ? [sql`${insights.lastCookedAt} asc nulls first`]
-            : suggestion === "favorites"
-              ? [desc(insights.myRating)]
-              : suggestion === "quick"
-                ? [asc(knownTotal)]
-                : [desc(recipe.updatedAt)]),
+          ...(suggestion
+            ? {
+                neglected: [sql`${insights.lastCookedAt} asc nulls first`],
+                favorites: [desc(insights.myRating)],
+                quick: [asc(knownTotal)],
+              }[suggestion]
+            : {
+                recent: [desc(recipe.updatedAt)],
+                rating: [sql`${insights.myRating} desc nulls last`],
+                cooked: [sql`${insights.lastCookedAt} desc nulls last`],
+                time: [sql`${knownTotal} asc nulls last`],
+                title: [],
+              }[sort ?? "recent"]),
           asc(recipe.title),
           asc(recipe.id),
         );
@@ -442,13 +466,24 @@ export const recipes = new Hono<HouseholdEnv>()
       ].sort((a, b) => b.at.getTime() - a.at.getTime()),
     );
   })
-  .get("/tags", async (c) => {
-    const rows = await db.execute<{ tag: string }>(
-      sql`select distinct unnest(${recipe.tags}) as tag from ${recipe}
-          where ${recipe.householdId} = ${c.get("householdId")} order by tag`,
-    );
-    return c.json(rows.map((r) => r.tag));
-  })
+  .get("/tags", async (c) => c.json(await householdTags(c.get("householdId"))))
+  .patch(
+    "/tags",
+    validator("json", (value) => recipeTagRenameSchema.parse(value)),
+    async (c) => {
+      const { from, to } = c.req.valid("json");
+      await renameTag(c.get("householdId"), from, to);
+      return c.body(null, 204);
+    },
+  )
+  .delete(
+    "/tags",
+    validator("json", (value) => recipeTagDeleteSchema.parse(value)),
+    async (c) => {
+      await deleteTag(c.get("householdId"), c.req.valid("json").tag);
+      return c.body(null, 204);
+    },
+  )
   .get(ID, async (c) =>
     c.json(
       await loadRecipe(
@@ -460,7 +495,7 @@ export const recipes = new Hono<HouseholdEnv>()
   )
   .post("/", recipeBody, async (c) => {
     const householdId = c.get("householdId");
-    const input = c.req.valid("json");
+    const input = await withHouseholdTags(householdId, c.req.valid("json"));
     const catalog = await loadVisibleIngredients(householdId, input);
     await assertCategoriesOwned(householdId, [input.categoryId]);
     const id = await db.transaction(async (tx) => {
@@ -481,7 +516,7 @@ export const recipes = new Hono<HouseholdEnv>()
   .put(ID, recipeBody, async (c) => {
     const householdId = c.get("householdId");
     const id = z.uuid().parse(c.req.param("id"));
-    const input = c.req.valid("json");
+    const input = await withHouseholdTags(householdId, c.req.valid("json"));
     const catalog = await loadVisibleIngredients(householdId, input);
     await assertCategoriesOwned(householdId, [input.categoryId]);
     await db.transaction(async (tx) => {

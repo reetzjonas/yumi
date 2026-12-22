@@ -33,6 +33,7 @@ import { Route as RecipesCategoriesRouteImport } from './routes/recipes_.categor
 import { Route as RecipesCategorizeRouteImport } from './routes/recipes_.categorize'
 import { Route as RecipesImportRouteImport } from './routes/recipes_.import'
 import { Route as RecipesNewRouteImport } from './routes/recipes_.new'
+import { Route as RecipesTagsRouteImport } from './routes/recipes_.tags'
 import { Route as ShareTokenRouteImport } from './routes/share.$token'
 import { Route as RecipesIdEditRouteImport } from './routes/recipes_.$id_.edit'
 
@@ -156,6 +157,11 @@ const RecipesNewRoute = RecipesNewRouteImport.update({
   path: '/recipes/new',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RecipesTagsRoute = RecipesTagsRouteImport.update({
+  id: '/recipes_/tags',
+  path: '/recipes/tags',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShareTokenRoute = ShareTokenRouteImport.update({
   id: '/share/$token',
   path: '/share/$token',
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/recipes/categorize': typeof RecipesCategorizeRoute
   '/recipes/import': typeof RecipesImportRoute
   '/recipes/new': typeof RecipesNewRoute
+  '/recipes/tags': typeof RecipesTagsRoute
   '/share/$token': typeof ShareTokenRoute
   '/more/': typeof MoreIndexRoute
   '/recipes/$id/edit': typeof RecipesIdEditRoute
@@ -219,6 +226,7 @@ export interface FileRoutesByTo {
   '/recipes/categorize': typeof RecipesCategorizeRoute
   '/recipes/import': typeof RecipesImportRoute
   '/recipes/new': typeof RecipesNewRoute
+  '/recipes/tags': typeof RecipesTagsRoute
   '/share/$token': typeof ShareTokenRoute
   '/more': typeof MoreIndexRoute
   '/recipes/$id/edit': typeof RecipesIdEditRoute
@@ -248,6 +256,7 @@ export interface FileRoutesById {
   '/recipes_/categorize': typeof RecipesCategorizeRoute
   '/recipes_/import': typeof RecipesImportRoute
   '/recipes_/new': typeof RecipesNewRoute
+  '/recipes_/tags': typeof RecipesTagsRoute
   '/share/$token': typeof ShareTokenRoute
   '/more/': typeof MoreIndexRoute
   '/recipes_/$id_/edit': typeof RecipesIdEditRoute
@@ -278,6 +287,7 @@ export interface FileRouteTypes {
     | '/recipes/categorize'
     | '/recipes/import'
     | '/recipes/new'
+    | '/recipes/tags'
     | '/share/$token'
     | '/more/'
     | '/recipes/$id/edit'
@@ -306,6 +316,7 @@ export interface FileRouteTypes {
     | '/recipes/categorize'
     | '/recipes/import'
     | '/recipes/new'
+    | '/recipes/tags'
     | '/share/$token'
     | '/more'
     | '/recipes/$id/edit'
@@ -334,6 +345,7 @@ export interface FileRouteTypes {
     | '/recipes_/categorize'
     | '/recipes_/import'
     | '/recipes_/new'
+    | '/recipes_/tags'
     | '/share/$token'
     | '/more/'
     | '/recipes_/$id_/edit'
@@ -363,6 +375,7 @@ export interface RootRouteChildren {
   RecipesCategorizeRoute: typeof RecipesCategorizeRoute
   RecipesImportRoute: typeof RecipesImportRoute
   RecipesNewRoute: typeof RecipesNewRoute
+  RecipesTagsRoute: typeof RecipesTagsRoute
   ShareTokenRoute: typeof ShareTokenRoute
   MoreIndexRoute: typeof MoreIndexRoute
   RecipesIdEditRoute: typeof RecipesIdEditRoute
@@ -538,6 +551,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecipesNewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/recipes_/tags': {
+      id: '/recipes_/tags'
+      path: '/recipes/tags'
+      fullPath: '/recipes/tags'
+      preLoaderRoute: typeof RecipesTagsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/share/$token': {
       id: '/share/$token'
       path: '/share/$token'
@@ -579,6 +599,7 @@ const rootRouteChildren: RootRouteChildren = {
   RecipesCategorizeRoute: RecipesCategorizeRoute,
   RecipesImportRoute: RecipesImportRoute,
   RecipesNewRoute: RecipesNewRoute,
+  RecipesTagsRoute: RecipesTagsRoute,
   ShareTokenRoute: ShareTokenRoute,
   MoreIndexRoute: MoreIndexRoute,
   RecipesIdEditRoute: RecipesIdEditRoute,

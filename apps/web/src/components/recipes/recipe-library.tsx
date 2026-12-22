@@ -2,25 +2,34 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   BookOpen,
-  ChevronLeft,
   Download,
   Plus,
   Search,
+  SlidersHorizontal,
   Tags,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EmptyState, PageHeader } from "@/components/page";
 import { RecipeCard } from "@/components/recipes/recipe-card";
 import {
   RecipeCategorySections,
   UNCATEGORIZED,
 } from "@/components/recipes/recipe-category-sections";
+import {
+  ActiveRecipeFilters,
+  activeFilterCount,
+  RecipeFilterSheet,
+} from "@/components/recipes/recipe-filter-sheet";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
-import { ensureOk, errorMessage } from "@/lib/api-error";
-import { categoryName, useRecipeCategories } from "@/lib/recipe-categories";
-import { type RecipeSuggestion, recipeListOptions } from "@/lib/recipes";
+import { errorMessage } from "@/lib/api-error";
+import { useRecipeCategories } from "@/lib/recipe-categories";
+import {
+  noRecipeFilters,
+  type RecipeSuggestion,
+  recipeListOptions,
+  useRecipeTags,
+} from "@/lib/recipes";
 import { useMe } from "@/lib/session";
 import { m } from "@/paraglide/messages";
 
@@ -45,22 +54,25 @@ export function RecipeLibrary() {
   const householdId = useMe()?.activeHouseholdId;
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
-  const [tag, setTag] = useState("");
+  const [filters, setFilters] = useState(noRecipeFilters);
   const [mode, setMode] = useState<Mode>("");
   const [category, setCategory] = useState("");
+  const filterSheet = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const timer = setTimeout(() => setQ(search), 200);
     return () => clearTimeout(timer);
   }, [search]);
-  const recipes = useQuery(recipeListOptions(householdId, q, tag, mode));
+  const recipes = useQuery(recipeListOptions(householdId, q, filters, mode));
   const categories = useRecipeCategories();
-  const tags = useQuery({
-    queryKey: ["recipes", householdId, "tags"],
-    queryFn: async () => (await ensureOk(await api.recipes.tags.$get())).json(),
-  });
-  const filtered = Boolean(q || tag || mode);
+  const tags = useRecipeTags();
+  const filterCount = activeFilterCount(filters, category);
+  const filtered = Boolean(q || mode || filterCount);
   const firstRun = recipes.data?.length === 0 && !filtered && !search;
-  const openCategory = categories.data?.find((item) => item.id === category);
+  const resetAll = () => {
+    setFilters(noRecipeFilters);
+    setMode("");
+    setCategory("");
+  };
   const categoryRecipes = recipes.data?.filter((recipe) =>
     category === UNCATEGORIZED
       ? recipe.categoryId === null
@@ -137,14 +149,22 @@ export function RecipeLibrary() {
         <button
           type="button"
           className="chip"
-          aria-pressed={!tag && !mode}
-          onClick={() => {
-            setTag("");
-            setMode("");
-            setCategory("");
-          }}
+          aria-pressed={!mode && filterCount === 0}
+          onClick={resetAll}
         >
           {m["recipes.all_tags"]()}
+        </button>
+        <button
+          type="button"
+          className="chip"
+          aria-haspopup="dialog"
+          aria-pressed={filterCount > 0}
+          onClick={() => filterSheet.current?.showModal()}
+        >
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          {filterCount > 0
+            ? m["recipes.filter_count"]({ count: filterCount })
+            : m["recipes.filter"]()}
         </button>
         {modes.map((value) => (
           <button
@@ -158,18 +178,23 @@ export function RecipeLibrary() {
             {modeLabel(value)}
           </button>
         ))}
-        {tags.data?.map((value) => (
-          <button
-            key={value}
-            type="button"
-            className="chip"
-            aria-pressed={tag === value}
-            onClick={() => setTag(tag === value ? "" : value)}
-          >
-            {value}
-          </button>
-        ))}
       </fieldset>
+      <ActiveRecipeFilters
+        filters={filters}
+        onFilters={setFilters}
+        category={category}
+        onCategory={setCategory}
+        categories={categories.data ?? []}
+      />
+      <RecipeFilterSheet
+        sheetRef={filterSheet}
+        filters={filters}
+        onFilters={setFilters}
+        category={category}
+        onCategory={setCategory}
+        categories={categories.data ?? []}
+        tags={tags.data?.map((row) => row.tag) ?? []}
+      />
       {mode && (
         <p id="recipe-mode-hint" className="meta">
           {modeHint(mode)}
@@ -194,9 +219,7 @@ export function RecipeLibrary() {
             variant="outline"
             onClick={() => {
               setSearch("");
-              setTag("");
-              setMode("");
-              setCategory("");
+              resetAll();
             }}
           >
             {m["recipes.reset_filters"]()}
@@ -209,27 +232,13 @@ export function RecipeLibrary() {
           onOpen={setCategory}
         />
       ) : (
-        <>
-          {category && (
-            <Button
-              variant="ghost"
-              className="recipe-section-back"
-              onClick={() => setCategory("")}
-            >
-              <ChevronLeft aria-hidden="true" size={18} />
-              {openCategory
-                ? categoryName(openCategory)
-                : m["recipes.category_uncategorized"]()}
-            </Button>
-          )}
-          <ul className="recipe-grid">
-            {(categoryRecipes ?? recipes.data).map((recipe) => (
-              <li key={recipe.id}>
-                <RecipeCard recipe={recipe} />
-              </li>
-            ))}
-          </ul>
-        </>
+        <ul className="recipe-grid">
+          {(category ? categoryRecipes : recipes.data)?.map((recipe) => (
+            <li key={recipe.id}>
+              <RecipeCard recipe={recipe} />
+            </li>
+          ))}
+        </ul>
       )}
       <Link
         to="/recipes/new"

@@ -126,9 +126,9 @@ describe("recipes", () => {
     expect(await titles("?tag=schnell")).toEqual(["Tomatensuppe"]);
     expect(await titles("?q=50%25")).toEqual([]);
     expect(await (await c.request("/api/recipes/tags")).json()).toEqual([
-      "schnell",
-      "suppe",
-      "süß",
+      { tag: "schnell", count: 1 },
+      { tag: "suppe", count: 2 },
+      { tag: "süß", count: 1 },
     ]);
   });
 
