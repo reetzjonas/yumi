@@ -21,6 +21,11 @@ describe("matchRecipeCategory", () => {
     [["Salads"], "salads"],
     [["Fisch & Meeresfrüchte"], "fish"],
     [["Side Dish"], "sides"],
+    [["Flammkuchen"], "savory-bakes"],
+    [["Pizza"], "savory-bakes"],
+    [["Apfelkuchen"], "baking"],
+    [["Vegetarisch"], "vegetarian"],
+    [["vegan"], "vegan"],
   ])("%j maps to %s", (hints, key) => {
     expect(match(hints)).toBe(key);
   });

@@ -4,7 +4,9 @@ import { pictogramKeySchema } from "./pictograms";
 /**
  * Curated dish types every household starts with (ADR 0019). The key is
  * stable; names are translated in the UI until a household renames one.
- * Synonyms (lowercase, de + en) map schema.org recipeCategory and keywords.
+ * Synonyms (lowercase, de + en) map schema.org recipeCategory and keywords;
+ * the first category in this order that matches wins, so "pizza" and
+ * "flammkuchen" reach savory-bakes before "kuchen" reaches baking.
  */
 export const DEFAULT_RECIPE_CATEGORIES = [
   {
@@ -64,6 +66,27 @@ export const DEFAULT_RECIPE_CATEGORIES = [
     synonyms: ["fisch", "fish", "meeresfrüchte", "seafood"],
   },
   {
+    key: "vegetarian",
+    de: "Vegetarisch",
+    en: "Vegetarian",
+    icon: "🥕",
+    synonyms: ["vegetarisch", "vegetarian", "veggie", "gemüsegericht"],
+  },
+  {
+    key: "vegan",
+    de: "Vegan",
+    en: "Vegan",
+    icon: "🌱",
+    synonyms: ["vegan", "vegane", "veganes"],
+  },
+  {
+    key: "savory-bakes",
+    de: "Pizza, Flammkuchen & Quiche",
+    en: "Pizza, tarte flambée & quiche",
+    icon: "🍕",
+    synonyms: ["pizza", "flammkuchen", "quiche", "calzone", "focaccia"],
+  },
+  {
     key: "sides",
     de: "Beilagen",
     en: "Sides",
@@ -93,8 +116,8 @@ export const DEFAULT_RECIPE_CATEGORIES = [
   },
   {
     key: "baking",
-    de: "Backen",
-    en: "Baking",
+    de: "Kuchen & Gebäck",
+    en: "Cakes & pastries",
     icon: "🍰",
     synonyms: ["backen", "kuchen", "torte", "gebäck", "cake", "baking"],
   },

@@ -22,7 +22,11 @@ export const categoryColumns = {
   hidden: recipeCategory.hidden,
 };
 
-/** Idempotent: inserts only missing defaults and never overwrites a household's edits. */
+/**
+ * Idempotent: inserts missing defaults and keeps default rows in code order,
+ * so a default added later sits next to related ones. Name, icon and hidden
+ * are the household's edits and are never overwritten.
+ */
 async function ensureDefaults(tx: Db, householdId: string) {
   await tx
     .insert(recipeCategory)
@@ -34,8 +38,10 @@ async function ensureDefaults(tx: Db, householdId: string) {
         position: index * 10,
       })),
     )
-    .onConflictDoNothing({
+    .onConflictDoUpdate({
       target: [recipeCategory.householdId, recipeCategory.key],
+      set: { position: sql`excluded.position` },
+      setWhere: sql`${recipeCategory.position} is distinct from excluded.position`,
     });
 }
 

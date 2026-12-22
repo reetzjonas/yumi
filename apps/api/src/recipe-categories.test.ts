@@ -1,7 +1,7 @@
 import { expect, onTestFinished, spyOn, test } from "bun:test";
-import { recipe } from "@yumi/db/schema";
+import { recipe, recipeCategory } from "@yumi/db/schema";
 import { DEFAULT_RECIPE_CATEGORIES } from "@yumi/shared";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { ai, createAi } from "./ai";
 import { aiServer, completion } from "./ai/test-server";
@@ -70,6 +70,37 @@ test("a household starts with the curated defaults, created once", async () => {
   );
   expect(first.every((category) => category.name === null)).toBe(true);
   expect(second).toEqual(first);
+});
+
+test("a later default joins an existing household in code order and keeps its edits", async () => {
+  const c = await householdMember("categories-later-default");
+  const before = await categories(c);
+  const added = ["vegetarian", "vegan", "savory-bakes"];
+  const removed = before.filter((row) => added.includes(row.key ?? ""));
+  await db.delete(recipeCategory).where(
+    inArray(
+      recipeCategory.id,
+      removed.map((row) => row.id),
+    ),
+  );
+  const older = before.filter((row) => !added.includes(row.key ?? ""));
+  for (const [index, row] of older.entries())
+    await db
+      .update(recipeCategory)
+      .set({
+        position: index * 10,
+        name: row.key === "soups" ? "Löffelfutter" : null,
+      })
+      .where(eq(recipeCategory.id, row.id));
+
+  const after = await categories(c);
+
+  expect(after.map((category) => category.key)).toEqual(
+    DEFAULT_RECIPE_CATEGORIES.map((category) => category.key),
+  );
+  expect(after.find((category) => category.key === "soups")?.name).toBe(
+    "Löffelfutter",
+  );
 });
 
 test("categories can be added, renamed, hidden and reset, only inside the household", async () => {
