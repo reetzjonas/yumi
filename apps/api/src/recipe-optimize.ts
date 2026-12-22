@@ -1,6 +1,12 @@
-import { recipeInputSchema } from "@yumi/shared";
+import { recipeInputSchema, uniqueTags } from "@yumi/shared";
 import { z } from "zod";
 import { ai } from "./ai";
+import {
+  chosenLabels,
+  type LabelContext,
+  labelFields,
+  labelInstructions,
+} from "./recipe-labels";
 import type { RecipeDetail } from "./routes/recipes";
 
 const optimizationSchema = z.object({
@@ -22,6 +28,7 @@ const optimizationSchema = z.object({
       }),
     )
     .max(100),
+  ...labelFields,
 });
 
 const SYSTEM = [
@@ -48,10 +55,15 @@ export type RecipeOptimizeResult =
   | { readonly status: "unavailable" }
   | { readonly status: "failed" };
 
-/** Returns an unsaved draft; ingredient lines are reordered, never rewritten. */
+/**
+ * Returns an unsaved draft; ingredient lines are reordered, never rewritten.
+ * A set category stays; the AI's category only fills an empty one, and its
+ * tags are added to the recipe's own.
+ */
 export async function optimizeRecipe(
   recipe: RecipeDetail,
   options: { readonly texts: boolean },
+  labels: LabelContext,
   client: typeof ai = ai,
 ): Promise<RecipeOptimizeResult> {
   const result = await client.generateStructured(
@@ -60,7 +72,7 @@ export async function optimizeRecipe(
     [
       {
         role: "system",
-        content: `${SYSTEM} ${options.texts ? TEXTS : STRUCTURE_ONLY}`,
+        content: `${SYSTEM} ${options.texts ? TEXTS : STRUCTURE_ONLY} ${labelInstructions(labels)}`,
       },
       {
         role: "user",
@@ -95,6 +107,7 @@ export async function optimizeRecipe(
     return { status: "failed" };
 
   const positionOf = new Map(order.map((index, position) => [index, position]));
+  const chosen = chosenLabels(labels, output);
   const draft = recipeInputSchema.safeParse({
     title: options.texts ? output.title : recipe.title,
     description: options.texts ? output.description : recipe.description,
@@ -102,7 +115,8 @@ export async function optimizeRecipe(
     prepMinutes: recipe.prepMinutes,
     cookMinutes: recipe.cookMinutes,
     sourceUrl: recipe.sourceUrl,
-    tags: recipe.tags,
+    categoryId: recipe.categoryId ?? chosen.categoryId,
+    tags: uniqueTags([...recipe.tags, ...chosen.tags]).slice(0, 20),
     ingredients: output.ingredients.map(({ index, section }) => {
       const line = recipe.ingredients[index];
       return {

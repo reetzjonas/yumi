@@ -77,6 +77,35 @@ function optimize(c: Client, id: string, texts?: boolean) {
 
 const draftResponse = z.object({ draft: recipeInputSchema });
 
+test("optimizing fills an empty category, keeps a set one and adds suggested tags", async () => {
+  const c = await householdMember("optimize-labels");
+  const categories = z
+    .array(z.object({ id: z.uuid(), key: z.string().nullable() }))
+    .parse(await (await c.request("/api/recipe-categories")).json());
+  const id = await createRecipe(c);
+  const breakfast = categories.findIndex((item) => item.key === "breakfast");
+  const desserts = categories.find((item) => item.key === "desserts");
+  answering({
+    ...structured,
+    category: breakfast,
+    tags: ["Breakfast", "quick"],
+  });
+
+  const empty = draftResponse.parse(await (await optimize(c, id)).json());
+  const filed = await c.request("/api/recipe-categories/assignments", {
+    method: "POST",
+    body: JSON.stringify({
+      assignments: [{ recipeId: id, categoryId: desserts?.id ?? null }],
+    }),
+  });
+  const set = draftResponse.parse(await (await optimize(c, id)).json());
+
+  expect(empty.draft.categoryId).toBe(categories[breakfast]?.id ?? "missing");
+  expect(empty.draft.tags).toEqual(["breakfast", "quick"]);
+  expect(filed.status).toBe(204);
+  expect(set.draft.categoryId).toBe(desserts?.id ?? "missing");
+});
+
 test.each([
   { texts: false, title: "pancakes", description: "old text" },
   { texts: true, title: "Fluffy pancakes", description: "New text" },

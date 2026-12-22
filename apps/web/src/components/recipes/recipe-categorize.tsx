@@ -16,7 +16,11 @@ import {
   useCategoryMutation,
   useRecipeCategories,
 } from "@/lib/recipe-categories";
-import { recipeCapabilitiesOptions, recipeListOptions } from "@/lib/recipes";
+import {
+  noRecipeFilters,
+  recipeCapabilitiesOptions,
+  recipeListOptions,
+} from "@/lib/recipes";
 import { useMe } from "@/lib/session";
 import { m } from "@/paraglide/messages";
 
@@ -25,7 +29,9 @@ type Assignment = { recipeId: string; categoryId: string | null };
 /** Files recipes under categories: by multi-select, or from reviewed AI proposals. */
 export function RecipeCategorize() {
   const householdId = useMe()?.activeHouseholdId;
-  const recipes = useQuery(recipeListOptions(householdId, "", "", ""));
+  const recipes = useQuery(
+    recipeListOptions(householdId, "", noRecipeFilters, ""),
+  );
   const categories = useRecipeCategories();
   const capabilities = useQuery(recipeCapabilitiesOptions(householdId));
   const [showAll, setShowAll] = useState(false);

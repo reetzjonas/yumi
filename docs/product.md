@@ -15,7 +15,8 @@ yumi helps a household decide what to cook next, buy what is needed, and cook it
 
 ### Recipes
 
-- Create/edit recipes: title, description, servings, times, tags, image, ingredient sections, steps.
+- Create/edit recipes: title, description, servings, times, category, tags, image, ingredient sections, steps.
+- Library grouped by category, with a filter sheet (category, tags, total time, rating) and sort order; tags can be renamed, merged and deleted.
 - Ingredient lines link to a shared ingredient catalog (name de/en, category, units, synonyms, pack sizes).
 - Ratings, cook history ("last cooked 3 weeks ago").
 - Import from URL (schema.org JSON-LD, LLM fallback), via share sheet (Web Share Target), from a photo (vision LLM).

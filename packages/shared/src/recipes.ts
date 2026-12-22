@@ -33,6 +33,26 @@ export const recipeStepInputSchema = z.object({
     ),
 });
 
+const tagSchema = z.string().trim().min(1).max(40);
+
+/** Drops tags that differ only in case; the first spelling wins. */
+export function uniqueTags(tags: readonly string[]) {
+  const seen = new Set<string>();
+  return tags.filter((tag) => {
+    const key = tag.toLocaleLowerCase("de");
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export const recipeTagRenameSchema = z.object({
+  from: tagSchema,
+  to: tagSchema,
+});
+
+export const recipeTagDeleteSchema = z.object({ tag: tagSchema });
+
 export const recipeInputSchema = z
   .object({
     title: z.string().trim().min(1).max(200),
@@ -46,11 +66,7 @@ export const recipeInputSchema = z
       .nullable()
       .default(null),
     categoryId: z.uuid().nullable().default(null),
-    tags: z
-      .array(z.string().trim().min(1).max(40))
-      .max(20)
-      .default([])
-      .transform((tags) => [...new Set(tags)]),
+    tags: z.array(tagSchema).max(20).default([]).transform(uniqueTags),
     ingredients: z.array(recipeIngredientInputSchema).max(200).default([]),
     steps: z.array(recipeStepInputSchema).max(100).default([]),
   })
@@ -77,7 +93,26 @@ export const recipeCookedInputSchema = z.object({
 export type RecipeInput = z.input<typeof recipeInputSchema>;
 export type RecipeIngredientInput = z.input<typeof recipeIngredientInputSchema>;
 
+export const recipeSorts = [
+  "recent",
+  "rating",
+  "cooked",
+  "time",
+  "title",
+] as const;
+export type RecipeSort = (typeof recipeSorts)[number];
+
+/** A repeated query parameter arrives as a string once and as an array after. */
+const queryList = z
+  .union([z.string(), z.array(z.string())])
+  .transform((value) => (Array.isArray(value) ? value : [value]))
+  .pipe(z.array(z.string().trim().min(1).max(40)).max(20));
+
+/** Library filters: all given labels must match (AND). */
 export const recipeListQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
-  tag: z.string().trim().max(40).optional(),
+  tag: queryList.optional(),
+  maxMinutes: z.coerce.number().int().min(1).max(10_000).optional(),
+  minRating: z.coerce.number().int().min(1).max(5).optional(),
+  sort: z.enum(recipeSorts).optional(),
 });

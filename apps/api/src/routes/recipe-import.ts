@@ -32,6 +32,7 @@ import {
 import { importPhotoRecipe } from "../recipe-import/photos";
 import { importRecipeText } from "../recipe-import/text";
 import type { RecipeHttpTransport } from "../recipe-import/transport";
+import { labelContext } from "../recipe-labels";
 
 const importInputSchema = z.object({
   url: z.url({ protocol: /^https?$/ }).max(2000),
@@ -337,7 +338,11 @@ export const recipeImport = new Hono<HouseholdEnv>()
         .parse(value),
     ),
     async (c) => {
-      const result = await generateRecipe(c.req.valid("json").prompt, ai);
+      const result = await generateRecipe(
+        c.req.valid("json").prompt,
+        await labelContext(c.get("householdId")),
+        ai,
+      );
       if (result.status === "unavailable")
         throw new HTTPException(503, { message: "generate_unavailable" });
       if (result.status === "failed")

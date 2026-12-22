@@ -38,6 +38,11 @@ asks for a structured dish type next to the free labels.
 
 ## Consequences
 
-- The library groups by category by default; search, tag chips and suggestion modes keep working
-  (a suggestion mode shows its own flat order).
-- A filter sheet, sorting, tag management and derived labels (issue #119) are separate work.
+- The library groups by category by default; search and suggestion modes keep working (a suggestion
+  mode shows its own flat order).
+- Part 2 of #119: a filter sheet replaces the flat tag chip row (category, all of several tags, total
+  time, my rating, sort order), active filters show as removable chips. Tags stay free labels but take
+  the household's spelling case-insensitively; "Tags verwalten" renames, merges and deletes them
+  without touching `updated_at`. AI recipe writing and optimizing propose a category (by number from
+  the visible categories) and up to four tags; optimizing never replaces a set category.
+- Derived labels (vegetarian from linked ingredients, quick from total time) remain an idea.

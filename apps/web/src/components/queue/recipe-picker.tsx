@@ -55,7 +55,7 @@ export function RecipePicker({
       (
         await ensureOk(
           await api.recipes.$get({
-            query: { q, tag: "", suggestion: suggestion || undefined },
+            query: { q, suggestion: suggestion || undefined },
           }),
         )
       ).json(),
