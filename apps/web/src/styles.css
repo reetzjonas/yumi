@@ -1929,7 +1929,7 @@ body [data-sonner-toast][data-styled="true"].shopping-feedback [data-button] {
   gap: 12px;
   min-width: 0;
 }
-.nutrition-fix-body input {
+.nutrition-lines .nutrition-fix-body input {
   width: 100%;
   min-width: 0;
 }
